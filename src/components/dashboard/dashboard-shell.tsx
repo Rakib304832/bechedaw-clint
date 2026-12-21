@@ -55,14 +55,14 @@ const roleMeta = {
   admin: { label: "Admin Dashboard", color: "bg-amber-100 text-amber-700", icon: Shield },
 };
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const activeRole = roleFromPath(pathname);
-  const meta = roleMeta[activeRole];
-  const RoleIcon = meta.icon;
-
-  const Nav = ({ onNavigate }: { onNavigate?: () => void }) => (
+function DashboardNav({
+  pathname,
+  onNavigate,
+}: {
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2 border-b border-slate-200 px-5">
         <Link href="/" className="flex items-center gap-2 font-bold text-slate-900" onClick={onNavigate}>
@@ -117,12 +117,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   );
+}
+
+export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const activeRole = roleFromPath(pathname);
+  const meta = roleMeta[activeRole];
+  const RoleIcon = meta.icon;
 
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-slate-200 bg-white lg:block">
-        <Nav />
+        <DashboardNav pathname={pathname} />
       </aside>
 
       {/* Mobile sidebar */}
@@ -133,7 +141,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <button onClick={() => setMobileOpen(false)} className="absolute right-3 top-4 rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close menu">
               <X className="h-5 w-5" />
             </button>
-            <Nav onNavigate={() => setMobileOpen(false)} />
+            <DashboardNav pathname={pathname} onNavigate={() => setMobileOpen(false)} />
           </aside>
         </div>
       )}
