@@ -1,4 +1,4 @@
-import type { Category, Listing, Order, Review, SellerApplication } from "./types";
+import type { AdminUser, Category, Listing, Order, Review, SellerApplication } from "./types";
 
 export const categories: Category[] = [
   { id: "c1", name: "Electronics", description: "Phones, laptops, gadgets & more", image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?q=80&w=1200&auto=format&fit=crop", count: 128 },
@@ -198,6 +198,17 @@ export const sellerApplications: SellerApplication[] = [
   { id: "sa1", userName: "Karim Sheikh", email: "karim@example.com", businessName: "Karim's Gadgets", businessDescription: "Selling used phones and laptops in Dhaka.", status: "pending", submittedAt: "2026-12-20" },
   { id: "sa2", userName: "Lamia Rahman", email: "lamia@example.com", businessName: "Lamia Home Decor", businessDescription: "Pre-owned furniture and home items.", status: "pending", submittedAt: "2026-12-19" },
   { id: "sa3", userName: "Sabbir Ahmed", email: "sabbir@example.com", businessName: "Sabbir Books", businessDescription: "Second-hand academic books.", status: "approved", submittedAt: "2026-12-10" },
+];
+
+export const mockUsers: AdminUser[] = [
+  { id: "u1", name: "Rakib Hossain", email: "rakib@example.com", role: "user", status: "active", joinedAt: "2026-09-12", orders: 8 },
+  { id: "u2", name: "Rahim Uddin", email: "rahim@example.com", role: "seller", status: "active", joinedAt: "2026-08-03", orders: 42 },
+  { id: "u3", name: "Nusrat Jahan", email: "nusrat@example.com", role: "seller", status: "active", joinedAt: "2026-07-21", orders: 31 },
+  { id: "u4", name: "Karim Sheikh", email: "karim@example.com", role: "user", status: "active", joinedAt: "2026-10-05", orders: 3 },
+  { id: "u5", name: "Lamia Rahman", email: "lamia@example.com", role: "seller", status: "suspended", joinedAt: "2026-11-14", orders: 0 },
+  { id: "u6", name: "Sadia Akter", email: "sadia@example.com", role: "seller", status: "active", joinedAt: "2026-06-30", orders: 57 },
+  { id: "u7", name: "Admin User", email: "admin@bechedaw.com", role: "admin", status: "active", joinedAt: "2026-01-10", orders: 0 },
+  { id: "u8", name: "Tanvir Hasan", email: "tanvir@example.com", role: "seller", status: "active", joinedAt: "2026-09-27", orders: 19 },
 ];
 
 export const stats = {
