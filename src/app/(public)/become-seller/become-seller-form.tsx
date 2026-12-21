@@ -51,7 +51,7 @@ export function BecomeSellerForm() {
             </dl>
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/dashboard/user" className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800">
+            <Link href="/buyer/dashboard" className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800">
               Go to dashboard <ArrowRight className="h-4 w-4" />
             </Link>
             <Link href="/listings" className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">

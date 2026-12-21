@@ -1,23 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ShoppingBag, LayoutDashboard, Package, Star, Store, PlusCircle,
   Users, ClipboardCheck, BadgeCheck, BarChart3, Menu, X, LogOut,
   ChevronRight, Home, Shield, UserCircle,
 } from "lucide-react";
+import { clearSession, type DemoRole } from "@/lib/mock-auth";
+import { useDemoSession } from "@/lib/use-demo-session";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
-type NavGroup = { title: string; role: "user" | "seller" | "admin"; items: NavItem[] };
+type NavGroup = { title: string; role: DemoRole; items: NavItem[] };
 
 const groups: NavGroup[] = [
   {
     title: "Buyer",
-    role: "user",
+    role: "buyer",
     items: [
-      { href: "/dashboard/user", label: "Overview", icon: LayoutDashboard },
+      { href: "/buyer/dashboard", label: "Overview", icon: LayoutDashboard },
       { href: "/dashboard/user/orders", label: "My Orders", icon: Package },
       { href: "/dashboard/user/reviews", label: "My Reviews", icon: Star },
     ],
@@ -26,7 +28,7 @@ const groups: NavGroup[] = [
     title: "Seller",
     role: "seller",
     items: [
-      { href: "/dashboard/seller", label: "Overview", icon: BarChart3 },
+      { href: "/seller/dashboard", label: "Overview", icon: BarChart3 },
       { href: "/dashboard/seller/listings", label: "My Listings", icon: Store },
       { href: "/dashboard/seller/listings/create", label: "Create Listing", icon: PlusCircle },
     ],
@@ -43,24 +45,22 @@ const groups: NavGroup[] = [
   },
 ];
 
-function roleFromPath(pathname: string): "user" | "seller" | "admin" {
-  if (pathname.startsWith("/dashboard/seller")) return "seller";
-  if (pathname.startsWith("/dashboard/admin")) return "admin";
-  return "user";
-}
-
 const roleMeta = {
-  user: { label: "Buyer Dashboard", color: "bg-emerald-100 text-emerald-700", icon: UserCircle },
+  buyer: { label: "Buyer Dashboard", color: "bg-emerald-100 text-emerald-700", icon: UserCircle },
   seller: { label: "Seller Dashboard", color: "bg-cyan-100 text-cyan-700", icon: Store },
   admin: { label: "Admin Dashboard", color: "bg-amber-100 text-amber-700", icon: Shield },
 };
 
 function DashboardNav({
   pathname,
+  role,
   onNavigate,
+  onLogout,
 }: {
   pathname: string;
+  role: DemoRole;
   onNavigate?: () => void;
+  onLogout: () => void;
 }) {
   return (
     <div className="flex h-full flex-col">
@@ -76,7 +76,7 @@ function DashboardNav({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4">
-        {groups.map((g) => (
+        {groups.filter((g) => g.role === role).map((g) => (
           <div key={g.role} className="mb-5">
             <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               {g.title}
@@ -84,7 +84,9 @@ function DashboardNav({
             <div className="space-y-1">
               {g.items.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active = pathname === item.href ||
+                  (item.href === "/buyer/dashboard" && pathname.startsWith("/dashboard/user")) ||
+                  (item.href === "/seller/dashboard" && pathname.startsWith("/dashboard/seller"));
                 return (
                   <Link
                     key={item.href}
@@ -111,9 +113,9 @@ function DashboardNav({
         <Link href="/" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
           <Home className="h-4 w-4 text-slate-400" /> Back to site
         </Link>
-        <Link href="/login" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50">
+        <button onClick={onLogout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50">
           <LogOut className="h-4 w-4" /> Log out
-        </Link>
+        </button>
       </div>
     </div>
   );
@@ -121,16 +123,25 @@ function DashboardNav({
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const activeRole = roleFromPath(pathname);
-  const meta = roleMeta[activeRole];
+  const session = useDemoSession();
+  const role: DemoRole = session?.role ?? "buyer";
+  const name = session?.name || session?.email.split("@")[0] || "User";
+
+  const handleLogout = () => {
+    clearSession();
+    router.push("/login");
+  };
+
+  const meta = roleMeta[role];
   const RoleIcon = meta.icon;
 
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-slate-200 bg-white lg:block">
-        <DashboardNav pathname={pathname} />
+        <DashboardNav pathname={pathname} role={role} onLogout={handleLogout} />
       </aside>
 
       {/* Mobile sidebar */}
@@ -141,7 +152,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <button onClick={() => setMobileOpen(false)} className="absolute right-3 top-4 rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close menu">
               <X className="h-5 w-5" />
             </button>
-            <DashboardNav pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+            <DashboardNav pathname={pathname} role={role} onNavigate={() => setMobileOpen(false)} onLogout={handleLogout} />
           </aside>
         </div>
       )}
@@ -163,8 +174,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-3">
               <Link href="/listings" className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:inline">Browse marketplace</Link>
               <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2 py-1.5 pr-3">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">R</span>
-                <span className="text-sm font-medium text-slate-700">Rakib</span>
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">
+                  {(name || "U").charAt(0).toUpperCase()}
+                </span>
+                <span className="text-sm font-medium text-slate-700">{name}</span>
               </div>
             </div>
           </div>

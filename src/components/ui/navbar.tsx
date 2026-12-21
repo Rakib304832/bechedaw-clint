@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, X, ShoppingBag, Search, ChevronDown, LayoutDashboard, LogOut, User } from "lucide-react";
+import { Menu, X, ShoppingBag, Search, ChevronDown, LayoutDashboard, LogOut, User, Store, Package } from "lucide-react";
+import { clearSession, dashboardHrefForRole } from "@/lib/mock-auth";
+import { useDemoSession } from "@/lib/use-demo-session";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -13,10 +16,19 @@ const navLinks = [
 ];
 
 export function Navbar() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  // Demo: toggle to preview logged-in state
-  const [demoLoggedIn, setDemoLoggedIn] = useState(false);
+  const session = useDemoSession();
+
+  const logout = () => {
+    clearSession();
+    setProfileOpen(false);
+    router.push("/");
+  };
+
+  const dashboardHref = session ? dashboardHrefForRole(session.role) : "/login";
+  const displayName = session?.name || session?.email.split("@")[0] || "Account";
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
@@ -51,7 +63,7 @@ export function Navbar() {
             <Search className="h-5 w-5" />
           </Link>
 
-          {!demoLoggedIn ? (
+          {!session ? (
             <>
               <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Login</Link>
               <Link
@@ -70,22 +82,26 @@ export function Navbar() {
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                   <User className="h-4 w-4" />
                 </span>
-                <span>Rakib</span>
+                <span>{displayName}</span>
                 <ChevronDown className="h-4 w-4 text-slate-400" />
               </button>
               {profileOpen && (
                 <div className="absolute right-0 mt-2 w-52 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                  <Link href="/dashboard/user" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
+                  <Link href={dashboardHref} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
                     <LayoutDashboard className="h-4 w-4" /> Dashboard
                   </Link>
-                  <Link href="/dashboard/user/orders" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
-                    <ShoppingBag className="h-4 w-4" /> My Orders
-                  </Link>
-                  <Link href="/dashboard/seller/listings" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
-                    <LayoutDashboard className="h-4 w-4" /> My Listings
-                  </Link>
+                  {session.role === "buyer" && (
+                    <Link href="/dashboard/user/orders" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
+                      <Package className="h-4 w-4" /> My Orders
+                    </Link>
+                  )}
+                  {session.role === "seller" && (
+                    <Link href="/dashboard/seller/listings" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
+                      <Store className="h-4 w-4" /> My Listings
+                    </Link>
+                  )}
                   <button
-                    onClick={() => { setDemoLoggedIn(false); setProfileOpen(false); }}
+                    onClick={logout}
                     className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"
                   >
                     <LogOut className="h-4 w-4" /> Logout
@@ -118,9 +134,20 @@ export function Navbar() {
                 {l.label}
               </Link>
             ))}
+            {session && (
+              <Link href={dashboardHref} onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
+                Dashboard ({displayName})
+              </Link>
+            )}
             <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
-              <Link href="/login" onClick={() => setOpen(false)} className="flex-1 rounded-full border border-slate-200 px-4 py-2 text-center text-sm font-semibold text-slate-700">Login</Link>
-              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-full bg-slate-900 px-4 py-2 text-center text-sm font-semibold text-white">Register</Link>
+              {!session ? (
+                <>
+                  <Link href="/login" onClick={() => setOpen(false)} className="flex-1 rounded-full border border-slate-200 px-4 py-2 text-center text-sm font-semibold text-slate-700">Login</Link>
+                  <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-full bg-slate-900 px-4 py-2 text-center text-sm font-semibold text-white">Register</Link>
+                </>
+              ) : (
+                <button onClick={logout} className="flex-1 rounded-full border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-600">Logout</button>
+              )}
             </div>
           </nav>
         </div>
@@ -128,4 +155,3 @@ export function Navbar() {
     </header>
   );
 }
-

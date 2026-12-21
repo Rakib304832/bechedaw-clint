@@ -58,7 +58,7 @@ export function Footer() {
             <li><Link href="/listings" className="hover:text-emerald-400">Browse Listings</Link></li>
             <li><Link href="/categories" className="hover:text-emerald-400">Categories</Link></li>
             <li><Link href="/become-seller" className="hover:text-emerald-400">Become a Seller</Link></li>
-            <li><Link href="/dashboard/user" className="hover:text-emerald-400">My Dashboard</Link></li>
+            <li><Link href="/buyer/dashboard" className="hover:text-emerald-400">My Dashboard</Link></li>
           </ul>
         </div>
 
