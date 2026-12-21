@@ -147,7 +147,7 @@ export function RegisterForm() {
             <label className="flex items-start gap-2 text-sm text-slate-600">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-emerald-600" />
               <span>
-                I agree to the <a href="#" className="font-medium text-emerald-700 hover:text-emerald-800">Terms of Service</a> and <a href="#" className="font-medium text-emerald-700 hover:text-emerald-800">Privacy Policy</a>.
+                I agree to the <Link href="/terms" className="font-medium text-emerald-700 hover:text-emerald-800">Terms of Service</Link> and <Link href="/privacy" className="font-medium text-emerald-700 hover:text-emerald-800">Privacy Policy</Link>.
               </span>
             </label>
 
