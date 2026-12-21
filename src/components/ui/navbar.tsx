@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -53,13 +53,7 @@ export function Navbar() {
 
           {!demoLoggedIn ? (
             <>
-              <button
-                onClick={() => setDemoLoggedIn(true)}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                title="Demo: click to preview logged-in state"
-              >
-                Login
-              </button>
+              <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Login</Link>
               <Link
                 href="/register"
                 className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
@@ -134,3 +128,4 @@ export function Navbar() {
     </header>
   );
 }
+
