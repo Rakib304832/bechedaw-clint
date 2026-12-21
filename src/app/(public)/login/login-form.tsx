@@ -1,166 +1,156 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
-import { Eye, EyeOff, LogIn, ShieldCheck, Store, User, ArrowRight } from "lucide-react";
+import {
+  Mail, Lock, Eye, EyeOff, LogIn, Store, ShieldCheck, ArrowRight, AlertTriangle,
+} from "lucide-react";
+import { GoogleIcon } from "@/components/ui/google-icon";
+import {
+  dashboardHrefForRole,
+  getSession,
+  saveSession,
+  signInWithGoogle,
+  signInWithPassword,
+  type DemoRole,
+} from "@/lib/mock-auth";
 
-type DemoRole = "user" | "seller" | "admin";
-
-const demoAccounts: { role: DemoRole; label: string; email: string; href: string; icon: typeof User; note: string }[] = [
-  { role: "user", label: "Buyer", email: "buyer@bechedaw.demo", href: "/dashboard/user", icon: User, note: "Browse, order, review" },
-  { role: "seller", label: "Seller", email: "seller@bechedaw.demo", href: "/dashboard/seller", icon: Store, note: "List items, manage sales" },
-  { role: "admin", label: "Admin", email: "admin@bechedaw.demo", href: "/dashboard/admin", icon: ShieldCheck, note: "Moderate & manage platform" },
+/** Demo credentials shown for preview only. Mock auth — not real security. */
+const DEMO_ACCOUNTS: { role: DemoRole; label: string; email: string; password: string; icon: typeof Mail; cls: string }[] = [
+  { role: "buyer", label: "Buyer", email: "buyer@bechedaw.demo", password: "demo1234", icon: Mail, cls: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100" },
+  { role: "seller", label: "Seller", email: "seller@bechedaw.demo", password: "demo1234", icon: Store, cls: "bg-cyan-50 text-cyan-700 border-cyan-200 hover:bg-cyan-100" },
+  { role: "admin", label: "Admin", email: "admin@bechedaw.demo", password: "demo1234", icon: ShieldCheck, cls: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100" },
 ];
 
 export function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPw, setShowPw] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
-  const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
-  const [selectedRole, setSelectedRole] = useState<DemoRole>("user");
+  const [error, setError] = useState("");
 
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatus("loading");
-    setTimeout(() => setStatus("success"), 700);
+  useEffect(() => {
+    const session = getSession();
+    if (session) router.replace(dashboardHrefForRole(session.role));
+  }, [router]);
+
+  const finish = (role: DemoRole, nextEmail: string, name?: string) => {
+    sessionStorage.setItem("bechedaw.demo.recent", JSON.stringify({ role, email: nextEmail, name }));
+    router.push(dashboardHrefForRole(role));
+    router.refresh();
   };
 
-  const activeDemo = demoAccounts.find((d) => d.role === selectedRole)!;
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const session = signInWithPassword(email, password);
+    if (!session) {
+      setError("Incorrect email or password for this demo account.");
+      return;
+    }
+    saveSession(session);
+    finish(session.role, session.email, session.name);
+  };
+
+  const handleDemo = (account: (typeof DEMO_ACCOUNTS)[number]) => {
+    const session = signInWithPassword(account.email, account.password);
+    if (!session) return;
+    saveSession(session);
+    finish(session.role, session.email, session.name);
+  };
+
+  const handleGoogle = () => {
+    const role: DemoRole = "buyer";
+    const session = signInWithGoogle(role);
+    saveSession(session);
+    finish(role, session.email, session.name);
+  };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
-        <div className="mx-auto w-full max-w-md">
-          <p className="text-sm font-semibold uppercase tracking-wider text-emerald-600">Welcome back</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Log in to Bechedaw</h1>
-          <p className="mt-3 text-slate-600">
-            Access your dashboard, track orders, and manage your listings.
-          </p>
-
-          <form onSubmit={onSubmit} className="mt-8 space-y-5">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-800">Email address</label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between">
-                <label htmlFor="password" className="block text-sm font-medium text-slate-800">Password</label>
-                <button type="button" className="text-xs font-medium text-emerald-700 hover:text-emerald-800">
-                  Forgot password?
-                </button>
-              </div>
-              <div className="relative mt-2">
-                <input
-                  id="password"
-                  type={showPw ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 pr-11 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                  aria-label={showPw ? "Hide password" : "Show password"}
-                >
-                  {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-emerald-600" />
-              Remember me
-            </label>
-
-            <button
-              type="submit"
-              disabled={status === "loading"}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-70"
-            >
-              <LogIn className="h-4 w-4" />
-              {status === "loading" ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
-
-          {status === "success" && (
-            <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              <p className="font-semibold">Demo sign-in ready</p>
-              <p className="mt-1 text-emerald-700">
-                This is a client-only demo (no backend connected). Continue to a dashboard preview:
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {demoAccounts.map((d) => (
-                  <Link key={d.role} href={d.href} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 ring-1 ring-emerald-200 hover:bg-emerald-100">
-                    {d.label} dashboard <ArrowRight className="h-3 w-3" />
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <p className="mt-6 text-sm text-slate-600">
-            Don&apos;t have an account?{" "}
-            <Link href="/register" className="font-semibold text-emerald-700 hover:text-emerald-800">
-              Create one
-            </Link>
-          </p>
-        </div>
-
-        <div className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-slate-50 p-6 sm:p-8">
-          <p className="text-sm font-semibold text-slate-900">Try a demo role</p>
-          <p className="mt-1 text-sm text-slate-600">
-            Preview the platform as a Buyer, Seller, or Admin (no real auth).
-          </p>
-
-          <div className="mt-5 space-y-3">
-            {demoAccounts.map((d) => {
-              const Icon = d.icon;
-              const active = selectedRole === d.role;
-              return (
-                <button
-                  key={d.role}
-                  type="button"
-                  onClick={() => { setSelectedRole(d.role); setEmail(d.email); setPassword("demo1234"); }}
-                  className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition ${active ? "border-emerald-300 bg-white shadow-sm ring-2 ring-emerald-100" : "border-slate-200 bg-white/70 hover:bg-white"}`}
-                >
-                  <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-900">{d.label}</p>
-                    <p className="text-xs text-slate-500">{d.note}</p>
-                  </div>
-                  <span className={`h-4 w-4 rounded-full border ${active ? "border-emerald-500 bg-emerald-500" : "border-slate-300"}`} />
-                </button>
-              );
-            })}
-          </div>
-
-          <Link
-            href={activeDemo.href}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
-            Open {activeDemo.label} dashboard <ArrowRight className="h-4 w-4" />
-          </Link>
-
-          <p className="mt-4 text-center text-[11px] text-slate-400">
-            Demo only. Real authentication will be connected to the backend.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+        <p className="flex items-start gap-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" />
+          <span><strong>Demo mode:</strong> authentication is mocked in your browser only. No real account is created and no data is sent anywhere.</span>
+        </p>
       </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">Email address</label>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="email" type="email" required autoComplete="email" value={email}
+              onChange={(e) => { setEmail(e.target.value); setError(""); }}
+              placeholder="you@example.com"
+              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="password" className="text-sm font-medium text-slate-700">Password</label>
+            <Link href="/forgot-password" className="text-xs font-medium text-emerald-700 hover:text-emerald-800">Forgot password?</Link>
+          </div>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password}
+              onChange={(e) => { setPassword(e.target.value); setError(""); }}
+              placeholder="Enter your password"
+              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-12 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            />
+            <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700" aria-label={showPassword ? "Hide password" : "Show password"}>
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-emerald-600" />
+          Remember me for 30 days
+        </label>
+
+        {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+
+        <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700">
+          <LogIn className="h-4 w-4" /> Sign in
+        </button>
+      </form>
+
+      <div className="flex items-center gap-3">
+        <span className="h-px flex-1 bg-slate-200" />
+        <span className="text-xs text-slate-400">or continue with</span>
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
+
+      <button onClick={handleGoogle} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+        <GoogleIcon /> Continue with Google
+      </button>
+      <p className="-mt-3 text-center text-[11px] text-slate-400">Demo Google sign-in — no real Google account is used.</p>
+
+      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts (click to sign in)</p>
+        <div className="grid grid-cols-3 gap-2">
+          {DEMO_ACCOUNTS.map((a) => {
+            const Icon = a.icon;
+            return (
+              <button key={a.role} onClick={() => handleDemo(a)} className={`flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-semibold transition ${a.cls}`}>
+                <Icon className="h-4 w-4" /> {a.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-center text-[11px] text-slate-500">All demo passwords: <code className="rounded bg-white px-1 py-0.5">demo1234</code></p>
+      </div>
+
+      <p className="text-center text-sm text-slate-600">
+        New to Bechedaw? <Link href="/register" className="font-semibold text-emerald-700 hover:text-emerald-800">Create an account <ArrowRight className="inline h-3.5 w-3.5" /></Link>
+      </p>
     </div>
   );
 }
