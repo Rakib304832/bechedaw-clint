@@ -1,0 +1,260 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import {
+  PlusCircle,
+  ImagePlus,
+  X,
+  CheckCircle2,
+  ArrowRight,
+  Sparkles,
+  ShieldCheck,
+} from "lucide-react";
+import { PageHeader } from "@/components/dashboard/ui";
+import { categories } from "@/lib/mock-data";
+import type { Condition } from "@/lib/types";
+
+const conditions: Condition[] = ["New", "Like New", "Used", "Refurbished"];
+
+export function CreateListingForm() {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [price, setPrice] = useState("");
+  const [originalPrice, setOriginalPrice] = useState("");
+  const [category, setCategory] = useState(categories[0].name);
+  const [condition, setCondition] = useState<Condition>("Like New");
+  const [location, setLocation] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "submitted" | "error">("idle");
+  const [error, setError] = useState("");
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!title.trim() || !description.trim() || !price || !location.trim()) {
+      setError("Please fill in the title, description, price, and location.");
+      setStatus("error");
+      return;
+    }
+    if (Number(price) <= 0) {
+      setError("Price must be greater than zero.");
+      setStatus("error");
+      return;
+    }
+    setStatus("loading");
+    setTimeout(() => setStatus("submitted"), 700);
+  };
+
+  if (status === "submitted") {
+    return (
+      <div>
+        <PageHeader eyebrow="Seller dashboard" title="Create listing" description="Add a new item to the marketplace." />
+        <div className="mx-auto max-w-2xl rounded-3xl border border-amber-200 bg-amber-50 p-8 text-center sm:p-12">
+          <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+            <CheckCircle2 className="h-7 w-7" />
+          </span>
+          <p className="mt-5 inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+            Status: Pending admin review
+          </p>
+          <h2 className="mt-4 text-2xl font-bold text-slate-900">Listing submitted</h2>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-700">
+            Thanks! <span className="font-medium text-slate-900">{title}</span> is awaiting admin approval.
+            Once approved, it will be visible to buyers on the marketplace.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/dashboard/seller/listings" className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800">
+              View my listings <ArrowRight className="h-4 w-4" />
+            </Link>
+            <button
+              onClick={() => {
+                setStatus("idle");
+                setTitle(""); setDescription(""); setPrice(""); setOriginalPrice("");
+                setLocation(""); setImageUrl(""); setCondition("Like New");
+                setCategory(categories[0].name);
+              }}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              <PlusCircle className="h-4 w-4" /> Add another
+            </button>
+          </div>
+          <p className="mt-5 text-xs text-slate-500">Demo only. Real listings are moderated by an admin before going live.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Seller dashboard"
+        title="Create a listing"
+        description="Add the details buyers need to make a confident decision."
+        action={{ href: "/dashboard/seller/listings", label: "My listings" }}
+      />
+
+      <div className="grid gap-8 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <form onSubmit={onSubmit} className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Item details</h2>
+              <p className="mt-1 text-sm text-slate-600">Be honest about condition — it builds buyer trust.</p>
+            </div>
+
+            <div>
+              <label htmlFor="title" className="block text-sm font-medium text-slate-800">Listing title *</label>
+              <input
+                id="title"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. iPhone 13 Pro (128GB) - Graphite"
+                className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="description" className="block text-sm font-medium text-slate-800">Description *</label>
+              <textarea
+                id="description"
+                required
+                rows={5}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Condition, included accessories, why you're selling, pickup details..."
+                className="mt-2 w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="price" className="block text-sm font-medium text-slate-800">Price (৳) *</label>
+                <input
+                  id="price"
+                  type="number"
+                  min={1}
+                  required
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="e.g. 18500"
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                />
+              </div>
+              <div>
+                <label htmlFor="originalPrice" className="block text-sm font-medium text-slate-800">Original price (৳) <span className="font-normal text-slate-400">optional</span></label>
+                <input
+                  id="originalPrice"
+                  type="number"
+                  min={0}
+                  value={originalPrice}
+                  onChange={(e) => setOriginalPrice(e.target.value)}
+                  placeholder="e.g. 32000"
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="category" className="block text-sm font-medium text-slate-800">Category</label>
+                <select
+                  id="category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                >
+                  {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="condition" className="block text-sm font-medium text-slate-800">Condition</label>
+                <select
+                  id="condition"
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value as Condition)}
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                >
+                  {conditions.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="location" className="block text-sm font-medium text-slate-800">Location *</label>
+              <input
+                id="location"
+                required
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. Dhaka, Uttara"
+                className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="imageUrl" className="block text-sm font-medium text-slate-800">Photo URL <span className="font-normal text-slate-400">optional</span></label>
+              <div className="relative mt-2">
+                <ImagePlus className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="imageUrl"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://example.com/photo.jpg"
+                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                />
+              </div>
+              {imageUrl && (
+                <div className="mt-3 flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imageUrl} alt="Preview" className="h-16 w-16 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                  <button type="button" onClick={() => setImageUrl("")} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600">
+                    <X className="h-3.5 w-3.5" /> Remove
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+
+            <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-slate-500">Your listing will be reviewed by an admin before going live.</p>
+              <button
+                type="submit"
+                disabled={status === "loading"}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-70"
+              >
+                {status === "loading" ? "Submitting..." : "Submit for review"} <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700"><Sparkles className="h-5 w-5" /></span>
+            <p className="mt-4 font-semibold text-emerald-900">Tips for a great listing</p>
+            <ul className="mt-3 space-y-2 text-sm text-emerald-800">
+              {[
+                "Use a clear, specific title with the brand/model.",
+                "Add 4+ real photos from different angles.",
+                "Describe flaws honestly to avoid disputes.",
+                "Add the original price to show the value.",
+              ].map((tip) => (
+                <li key={tip} className="flex gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-emerald-600" /> {tip}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <p className="flex items-center gap-2 font-semibold text-slate-900"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Moderation</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Bechedaw reviews every listing before it appears publicly. This keeps the marketplace safe and trustworthy for everyone.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
