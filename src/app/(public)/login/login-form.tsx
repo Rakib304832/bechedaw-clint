@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Mail, Lock, Eye, EyeOff, LogIn, Store, ShieldCheck, ArrowRight, AlertTriangle,
+  Mail, Lock, Eye, EyeOff, LogIn, Store, ArrowRight, AlertTriangle,
 } from "lucide-react";
 import { GoogleIcon } from "@/components/ui/google-icon";
 import {
@@ -20,7 +20,6 @@ import {
 const DEMO_ACCOUNTS: { role: DemoRole; label: string; email: string; password: string; icon: typeof Mail; cls: string }[] = [
   { role: "buyer", label: "Buyer", email: "buyer@bechedaw.demo", password: "demo1234", icon: Mail, cls: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100" },
   { role: "seller", label: "Seller", email: "seller@bechedaw.demo", password: "demo1234", icon: Store, cls: "bg-cyan-50 text-cyan-700 border-cyan-200 hover:bg-cyan-100" },
-  { role: "admin", label: "Admin", email: "admin@bechedaw.demo", password: "demo1234", icon: ShieldCheck, cls: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100" },
 ];
 
 export function LoginForm() {
@@ -135,7 +134,7 @@ export function LoginForm() {
 
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts (click to sign in)</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {DEMO_ACCOUNTS.map((a) => {
             const Icon = a.icon;
             return (

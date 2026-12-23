@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import Image from "next/image";
 import { motion } from "framer-motion";
 import { ShieldCheck, Sparkles, BadgeCheck } from "lucide-react";
 

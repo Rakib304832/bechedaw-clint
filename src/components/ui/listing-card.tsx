@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import Image from "next/image";
 import { MapPin, Eye, BadgeCheck, Heart } from "lucide-react";
 import { Card3DTilt } from "@/components/3d/product-card-tilt";
 import { formatBDT } from "@/lib/mock-data";

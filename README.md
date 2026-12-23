@@ -127,7 +127,7 @@ can edit browser storage. When the backend is ready:
 
 | Role | Demo email | Demo password |
 | --- | --- | --- |
-| Admin | `admin@bechedaw.demo` | `demo1234` |
+| Admin | `admin@bechedaw.demo` | `demo123` |
 | Buyer | `buyer@bechedaw.demo` | `demo1234` |
 | Seller | `seller@bechedaw.demo` | `demo1234` |
 

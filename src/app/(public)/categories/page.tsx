@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Layers, Search } from "lucide-react";
 import { categories, listings } from "@/lib/mock-data";
 

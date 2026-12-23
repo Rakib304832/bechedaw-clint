@@ -36,7 +36,7 @@ const ACCOUNTS_KEY = "bechedaw.demo.accounts";
  * on the server.
  */
 const MOCK_CREDENTIALS: Record<string, { password: string; role: DemoRole; name: string }> = {
-  "admin@bechedaw.demo": { password: "demo1234", role: "admin", name: "Bechedaw Admin" },
+  "admin@bechedaw.demo": { password: "demo123", role: "admin", name: "Bechedaw Admin" },
   "buyer@bechedaw.demo": { password: "demo1234", role: "buyer", name: "Rakib Hossain" },
   "seller@bechedaw.demo": { password: "demo1234", role: "seller", name: "Rahim Uddin" },
 };
