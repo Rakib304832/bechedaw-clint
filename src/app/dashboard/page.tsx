@@ -2,15 +2,22 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { dashboardHrefForRole, getSession } from "@/lib/mock-auth";
+import { dashboardHrefForRole, ensureVerifiedSession } from "@/lib/auth";
 
 /** /dashboard is only a dispatcher — no public role picker or admin card. */
 export default function DashboardIndexPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const session = getSession();
-    router.replace(session ? dashboardHrefForRole(session.role) : "/login");
+    let active = true;
+    void ensureVerifiedSession().then((session) => {
+      if (active) {
+        router.replace(session ? dashboardHrefForRole(session.role) : "/login");
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   return (

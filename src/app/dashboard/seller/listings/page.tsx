@@ -6,21 +6,27 @@ import {
   Store,
   PlusCircle,
   Search,
-  Pencil,
   Trash2,
   Eye,
-  MoreHorizontal,
+  ArrowUpRight,
 } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
-import { formatBDT, listings as allListings } from "@/lib/mock-data";
+import { apiFetch } from "@/lib/api";
+import { loadMyListings } from "@/lib/api-loaders";
+import { formatBDT } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
 import type { Listing } from "@/lib/types";
 
-const tabs = ["All", "Active", "Pending", "Sold"] as const;
+const tabs = ["All", "Approved", "Pending", "Sold"] as const;
 
 export default function SellerListingsPage() {
   const [active, setActive] = useState<(typeof tabs)[number]>("All");
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<Listing[]>(allListings);
+  const [busyId, setBusyId] = useState("");
+  const [actionError, setActionError] = useState("");
+  const resource = useApiResource((signal) => loadMyListings(signal), []);
+  const items = useMemo(() => resource.data || [], [resource.data]);
 
   const filtered = useMemo(() => {
     return items.filter((l) => {
@@ -30,8 +36,20 @@ export default function SellerListingsPage() {
     });
   }, [items, active, query]);
 
-  const remove = (id: string) => {
-    setItems((prev) => prev.filter((l) => l.id !== id));
+  const remove = async (listing: Listing) => {
+    if (!window.confirm(`Delete "${listing.title}"? This cannot be undone.`)) return;
+    setBusyId(listing.id);
+    setActionError("");
+    try {
+      await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}`, {
+        method: "DELETE",
+      });
+      resource.reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to delete listing.");
+    } finally {
+      setBusyId("");
+    }
   };
 
   return (
@@ -39,7 +57,7 @@ export default function SellerListingsPage() {
       <PageHeader
         eyebrow="Seller dashboard"
         title="My listings"
-        description="Create, edit, and track the items you have for sale."
+        description="Create, track, and manage the items you have for sale."
         action={{ href: "/dashboard/seller/listings/create", label: "Create listing" }}
       />
 
@@ -76,8 +94,12 @@ export default function SellerListingsPage() {
         </div>
       </div>
 
+      {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
+      {resource.loading && <div className="mt-6"><LoadingState label="Loading your listings…" /></div>}
+      {resource.error && <div className="mt-6"><ErrorState message={resource.error} onRetry={resource.reload} /></div>}
+
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {filtered.length > 0 ? (
+        {!resource.loading && !resource.error && filtered.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
@@ -111,11 +133,15 @@ export default function SellerListingsPage() {
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-end gap-2">
-                        <Link href={`/dashboard/seller/listings/create`} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white" title="Edit (demo)">
-                          <Pencil className="h-3.5 w-3.5" /> Edit
+                        <Link href={`/listings/${listing.id}`} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white">
+                          View <ArrowUpRight className="h-3.5 w-3.5" />
                         </Link>
-                        <button onClick={() => remove(listing.id)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50" title="Remove (demo)">
-                          <Trash2 className="h-3.5 w-3.5" /> Remove
+                        <button
+                          disabled={busyId === listing.id}
+                          onClick={() => void remove(listing)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
                         </button>
                       </div>
                     </td>
@@ -124,7 +150,7 @@ export default function SellerListingsPage() {
               </tbody>
             </table>
           </div>
-        ) : (
+        ) : !resource.loading && !resource.error ? (
           <div className="px-6 py-16 text-center">
             <Store className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-4 text-lg font-semibold text-slate-900">No listings found</p>
@@ -133,12 +159,8 @@ export default function SellerListingsPage() {
               <PlusCircle className="h-4 w-4" /> Create listing
             </Link>
           </div>
-        )}
+        ) : null}
       </div>
-
-      <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-        <MoreHorizontal className="h-4 w-4" /> Demo management — changes are local to this session only.
-      </p>
     </div>
   );
 }

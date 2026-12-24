@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Menu, X, ShoppingBag, Search, ChevronDown, LayoutDashboard, LogOut, User, Store, Package } from "lucide-react";
-import { clearSession, dashboardHrefForRole } from "@/lib/mock-auth";
-import { useDemoSession } from "@/lib/use-demo-session";
+import { clearSession, dashboardHrefForRole } from "@/lib/auth";
+import { useAuthSession, useSessionVerification } from "@/lib/use-auth-session";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -19,7 +19,8 @@ export function Navbar() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const session = useDemoSession();
+  const session = useAuthSession();
+  useSessionVerification();
 
   const logout = () => {
     clearSession();

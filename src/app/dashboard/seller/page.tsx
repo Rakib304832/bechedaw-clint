@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   Store,
@@ -11,11 +13,23 @@ import {
   ChevronRight,
   TrendingUp,
 } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatCard, StatusBadge } from "@/components/dashboard/ui";
-import { formatBDT, listings, stats } from "@/lib/mock-data";
+import { loadMyListings, loadSellerOverview } from "@/lib/api-loaders";
+import { formatBDT } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
 
 export default function SellerDashboardPage() {
-  const myListings = listings.slice(0, 4);
+  const overviewResource = useApiResource((signal) => loadSellerOverview(signal), []);
+  const listingsResource = useApiResource((signal) => loadMyListings(signal), []);
+  const overview = overviewResource.data;
+  const myListings = (listingsResource.data || []).slice(0, 4);
+  const totalViews = (listingsResource.data || []).reduce((sum, l) => sum + l.views, 0);
+
+  if (overviewResource.loading) return <LoadingState />;
+  if (overviewResource.error) {
+    return <ErrorState message={overviewResource.error} onRetry={overviewResource.reload} />;
+  }
 
   return (
     <div>
@@ -27,10 +41,10 @@ export default function SellerDashboardPage() {
       />
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active listings" value={String(stats.seller.activeListings)} note="Visible to buyers" icon={Store} tone="emerald" />
-        <StatCard label="Items sold" value={String(stats.seller.soldItems)} note="All-time completed" icon={CheckCircle2} tone="cyan" />
-        <StatCard label="Total revenue" value={formatBDT(stats.seller.totalRevenue)} note="Gross sales" icon={Wallet} tone="violet" />
-        <StatCard label="Pending orders" value={String(stats.seller.pendingOrders)} note="Awaiting confirmation" icon={Clock} tone="amber" />
+        <StatCard label="Active listings" value={String(overview?.listings.approved ?? 0)} note="Visible to buyers" icon={Store} tone="emerald" />
+        <StatCard label="Items sold" value={String(overview?.listings.sold ?? 0)} note="All-time completed" icon={CheckCircle2} tone="cyan" />
+        <StatCard label="Total revenue" value={formatBDT(overview?.revenue.totalRevenue)} note="From paid orders" icon={Wallet} tone="violet" />
+        <StatCard label="Pending orders" value={String(overview?.orders.pending ?? 0)} note="Awaiting confirmation" icon={Clock} tone="amber" />
       </div>
 
       <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -39,19 +53,21 @@ export default function SellerDashboardPage() {
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-sky-700"><Eye className="h-5 w-5" /></span>
             <div>
               <p className="text-sm text-slate-500">Listing views</p>
-              <p className="text-2xl font-bold text-slate-900">{stats.seller.viewsThisMonth.toLocaleString("en-BD")}</p>
+              <p className="text-2xl font-bold text-slate-900">{totalViews.toLocaleString("en-BD")}</p>
             </div>
           </div>
           <p className="mt-3 flex items-center gap-1 text-xs font-medium text-emerald-600">
-            <TrendingUp className="h-3.5 w-3.5" /> This month
+            <TrendingUp className="h-3.5 w-3.5" /> Across your listings
           </p>
         </div>
 
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700"><BarChart3 className="h-5 w-5" /></span>
-          <p className="mt-3 font-semibold text-emerald-900">Seller tips</p>
+          <p className="mt-3 font-semibold text-emerald-900">Seller rating</p>
           <p className="mt-1 text-xs leading-5 text-emerald-800">
-            Listings with 4+ photos and an honest condition description get more views and sell faster.
+            {(overview?.reviews.averageRating ?? 0) > 0
+              ? `${overview?.reviews.averageRating} / 5 from ${overview?.reviews.count} reviews`
+              : "No reviews yet. Deliver great items to build your rating."}
           </p>
         </div>
 
@@ -79,6 +95,11 @@ export default function SellerDashboardPage() {
           </Link>
         </div>
         <div className="divide-y divide-slate-100">
+          {listingsResource.loading && <div className="p-5"><LoadingState label="Loading your listings…" /></div>}
+          {listingsResource.error && <div className="p-5"><ErrorState message={listingsResource.error} onRetry={listingsResource.reload} /></div>}
+          {!listingsResource.loading && !listingsResource.error && myListings.length === 0 && (
+            <p className="px-5 py-8 text-center text-sm text-slate-500">You haven&apos;t created any listings yet.</p>
+          )}
           {myListings.map((listing) => (
             <div key={listing.id} className="flex items-center gap-4 px-5 py-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}

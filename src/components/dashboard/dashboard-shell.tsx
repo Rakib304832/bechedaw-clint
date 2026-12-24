@@ -8,11 +8,11 @@ import {
   Users, ClipboardCheck, BadgeCheck, BarChart3, Menu, X, LogOut,
   ChevronRight, Home, Shield, UserCircle,
 } from "lucide-react";
-import { clearSession, type DemoRole } from "@/lib/mock-auth";
-import { useDemoSession } from "@/lib/use-demo-session";
+import { clearSession, type AppRole } from "@/lib/auth";
+import { useAuthSession } from "@/lib/use-auth-session";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
-type NavGroup = { title: string; role: DemoRole; items: NavItem[] };
+type NavGroup = { title: string; role: AppRole; items: NavItem[] };
 
 const groups: NavGroup[] = [
   {
@@ -58,7 +58,7 @@ function DashboardNav({
   onLogout,
 }: {
   pathname: string;
-  role: DemoRole;
+  role: AppRole;
   onNavigate?: () => void;
   onLogout: () => void;
 }) {
@@ -125,8 +125,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const session = useDemoSession();
-  const role: DemoRole = session?.role ?? "buyer";
+  const session = useAuthSession();
+  const role: AppRole = session?.role ?? "buyer";
   const name = session?.name || session?.email.split("@")[0] || "User";
 
   const handleLogout = () => {

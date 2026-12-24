@@ -2,8 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { Search, Users, ShieldCheck, Store, User, Ban, CheckCircle2 } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
-import { mockUsers } from "@/lib/mock-data";
+import { apiFetch } from "@/lib/api";
+import { loadAdminUsers } from "@/lib/api-loaders";
+import { formatDate } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
 import type { AdminUser, Role } from "@/lib/types";
 
 const tabs: { label: string; value: Role | "All" }[] = [
@@ -22,7 +26,10 @@ const roleMeta: Record<Role, { label: string; cls: string; icon: typeof User }> 
 export default function AdminUsersPage() {
   const [active, setActive] = useState<Role | "All">("All");
   const [query, setQuery] = useState("");
-  const [users, setUsers] = useState<AdminUser[]>(mockUsers);
+  const [busyId, setBusyId] = useState("");
+  const [actionError, setActionError] = useState("");
+  const resource = useApiResource((signal) => loadAdminUsers(signal), []);
+  const users = useMemo(() => resource.data || [], [resource.data]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -33,12 +40,20 @@ export default function AdminUsersPage() {
     );
   }, [users, active, query]);
 
-  const toggleStatus = (id: string) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === id ? { ...u, status: u.status === "active" ? "suspended" : "active" } : u
-      )
-    );
+  const toggleStatus = async (user: AdminUser) => {
+    setBusyId(user.id);
+    setActionError("");
+    try {
+      await apiFetch(`/api/v1/users/${encodeURIComponent(user.id)}/ban`, {
+        method: "PATCH",
+        body: { isBanned: user.status === "active" },
+      });
+      resource.reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to update user status.");
+    } finally {
+      setBusyId("");
+    }
   };
 
   return (
@@ -53,7 +68,7 @@ export default function AdminUsersPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm text-slate-500">Total users</p>
           <p className="mt-2 text-2xl font-bold text-slate-900">{users.length}</p>
-          <p className="mt-2 text-xs text-slate-500">In this demo dataset</p>
+          <p className="mt-2 text-xs text-slate-500">From the Bechedaw API</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm text-slate-500">Active</p>
@@ -94,8 +109,12 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
+      {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
+      {resource.loading && <div className="mt-6"><LoadingState label="Loading users…" /></div>}
+      {resource.error && <div className="mt-6"><ErrorState message={resource.error} onRetry={resource.reload} /></div>}
+
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {filtered.length > 0 ? (
+        {!resource.loading && !resource.error && filtered.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
@@ -110,7 +129,7 @@ export default function AdminUsersPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((u) => {
-                  const meta = roleMeta[u.role];
+                  const meta = roleMeta[u.role] || roleMeta.user;
                   const Icon = meta.icon;
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/60">
@@ -131,24 +150,27 @@ export default function AdminUsersPage() {
                         </span>
                       </td>
                       <td className="px-5 py-4">
-                        <span className={u.status === "active" ? "text-emerald-700" : "text-rose-700"}>
-                          <StatusBadge status={u.status} />
-                        </span>
+                        <StatusBadge status={u.status} />
                       </td>
                       <td className="px-5 py-4 text-slate-600">{u.orders}</td>
-                      <td className="px-5 py-4 text-slate-600">{u.joinedAt}</td>
+                      <td className="px-5 py-4 text-slate-600">{formatDate(u.joinedAt)}</td>
                       <td className="px-5 py-4 text-right">
-                        <button
-                          onClick={() => toggleStatus(u.id)}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
-                            u.status === "active"
-                              ? "border-rose-200 text-rose-600 hover:bg-rose-50"
-                              : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                          }`}
-                        >
-                          {u.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                          {u.status === "active" ? "Suspend" : "Activate"}
-                        </button>
+                        {u.role === "admin" ? (
+                          <span className="text-xs text-slate-400">Protected</span>
+                        ) : (
+                          <button
+                            disabled={busyId === u.id}
+                            onClick={() => void toggleStatus(u)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${
+                              u.status === "active"
+                                ? "border-rose-200 text-rose-600 hover:bg-rose-50"
+                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                            }`}
+                          >
+                            {u.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                            {u.status === "active" ? "Suspend" : "Activate"}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -156,16 +178,14 @@ export default function AdminUsersPage() {
               </tbody>
             </table>
           </div>
-        ) : (
+        ) : !resource.loading && !resource.error ? (
           <div className="px-6 py-16 text-center">
             <Users className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-4 text-lg font-semibold text-slate-900">No users found</p>
             <p className="mt-2 text-sm text-slate-600">Try a different role filter or search term.</p>
           </div>
-        )}
+        ) : null}
       </div>
-
-      <p className="mt-4 text-xs text-slate-500">Demo management — status changes are local to this session only.</p>
     </div>
   );
 }

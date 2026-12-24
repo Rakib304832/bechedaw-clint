@@ -1,37 +1,55 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   MapPin, Eye, BadgeCheck, Heart, Share2, ShieldCheck, Truck, MessageCircle,
-  Send, Bot, X, Star, Flag, Sparkles,
+  Send, Bot, X, Star, Flag, Sparkles, Loader2,
 } from "lucide-react";
-import { listings, formatBDT } from "@/lib/mock-data";
-import type { Listing } from "@/lib/types";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { ListingCard } from "@/components/ui/listing-card";
+import { askAi, loadListing, loadListings } from "@/lib/api-loaders";
+import { apiFetch } from "@/lib/api";
+import { getSession } from "@/lib/auth";
+import { formatBDT, formatDate } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
+
+type ChatMessage = { role: "user" | "assistant"; text: string };
 
 function AiAssistant({ listingTitle, price }: { listingTitle: string; price: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<{ role: "user" | "assistant"; text: string }[]>([
-    { role: "assistant", text: `Hi! I'm the Bechedaw AI Shopping Assistant. I can help you evaluate "${listingTitle}" (${price}), compare options, or suggest what to check before buying. What would you like to know?` },
+  const [pending, setPending] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      role: "assistant",
+      text: `Hi! I'm the Bechedaw AI Shopping Assistant. Ask me about "${listingTitle}" (${price}) or the marketplace, and I'll check live Bechedaw data to help.`,
+    },
   ]);
 
   const suggestions = ["Is this a good price?", "What should I check before buying?", "Show similar alternatives"];
 
-  const replyFor = (q: string) => {
-    const lower = q.toLowerCase();
-    if (lower.includes("price")) return `Based on similar pre-owned listings on Bechedaw, ${listingTitle} at ${price} is competitively priced. I recommend comparing the condition, included accessories, and seller rating before deciding. Verified sellers with 4.5+ ratings are generally a safe choice.`;
-    if (lower.includes("check") || lower.includes("buying")) return `Before buying, check: (1) the item's condition matches the description, (2) ask the seller for real photos/receipt, (3) confirm pickup/delivery details, (4) verify the seller badge and reviews, and (5) use Bechedaw's secure payment — avoid off-platform payments.`;
-    if (lower.includes("alternative") || lower.includes("similar")) return `I found similar options in this category on Bechedaw. Scroll down to the "Similar listings" section to compare price, condition, and seller ratings. Look for "Like New" condition and verified sellers for the best value.`;
-    return `Great question. For "${listingTitle}", I recommend reviewing the seller's rating, confirming the item's condition, and using secure payment through Bechedaw. If you'd like, ask me about price fairness, what to check before buying, or similar alternatives.`;
-  };
-
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const q = text.trim();
-    if (!q) return;
-    setMessages((m) => [...m, { role: "user", text: q }, { role: "assistant", text: replyFor(q) }]);
+    if (!q || pending) return;
+    setMessages((m) => [...m, { role: "user", text: q }]);
     setInput("");
+    setPending(true);
+    try {
+      const answer = await askAi(q);
+      setMessages((m) => [...m, { role: "assistant", text: answer }]);
+    } catch (err) {
+      setMessages((m) => [
+        ...m,
+        {
+          role: "assistant",
+          text: err instanceof Error ? err.message : "The AI assistant is unavailable right now.",
+        },
+      ]);
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -47,7 +65,7 @@ function AiAssistant({ listingTitle, price }: { listingTitle: string; price: str
                 <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300"><Bot className="h-5 w-5" /></span>
                 <div>
                   <p className="font-semibold">AI Shopping Assistant</p>
-                  <p className="text-xs text-slate-400">Powered by Gemini • Grounded to Bechedaw</p>
+                  <p className="text-xs text-slate-400">Gemini via Bechedaw API</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button>
@@ -55,21 +73,25 @@ function AiAssistant({ listingTitle, price }: { listingTitle: string; price: str
             <div className="max-h-[50vh] space-y-4 overflow-y-auto px-5 py-5">
               {messages.map((m, i) => (
                 <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 ${m.role === "user" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}>{m.text}</div>
+                  <div className={`max-w-[85%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-6 ${m.role === "user" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}>{m.text}</div>
                 </div>
               ))}
+              {pending && (
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking…
+                </div>
+              )}
             </div>
             <div className="border-t border-slate-200 px-5 py-3">
               <div className="mb-3 flex flex-wrap gap-2">
                 {suggestions.map((s) => (
-                  <button key={s} onClick={() => send(s)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-emerald-300 hover:text-emerald-700">{s}</button>
+                  <button key={s} disabled={pending} onClick={() => void send(s)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-emerald-300 hover:text-emerald-700 disabled:opacity-50">{s}</button>
                 ))}
               </div>
               <div className="flex gap-2">
-                <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(input)} placeholder="Ask about this product..." className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-                <button onClick={() => send(input)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"><Send className="h-4 w-4" /></button>
+                <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void send(input)} placeholder="Ask about this product..." className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+                <button disabled={pending} onClick={() => void send(input)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"><Send className="h-4 w-4" /></button>
               </div>
-              <p className="mt-2 text-[11px] text-slate-400">Demo assistant. Production version uses the Gemini API via a secure server proxy.</p>
             </div>
           </div>
         </div>
@@ -78,9 +100,112 @@ function AiAssistant({ listingTitle, price }: { listingTitle: string; price: str
   );
 }
 
-export function ListingDetailClient({ listing }: { listing: Listing }) {
+export function ListingDetailClient({ id }: { id: string }) {
+  const router = useRouter();
   const [activeImg, setActiveImg] = useState(0);
-  const similar = useMemo(() => listings.filter((l) => l.category === listing.category && l.id !== listing.id).slice(0, 4), [listing]);
+  const [notice, setNotice] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+  const [shipping, setShipping] = useState({
+    fullName: "",
+    phone: "",
+    addressLine: "",
+    city: "Dhaka",
+    postalCode: "",
+  });
+
+  const listingResource = useApiResource((signal) => {
+    void signal;
+    return loadListing(id);
+  }, [id]);
+  const listing = listingResource.data;
+
+  const similarResource = useApiResource(
+    (signal) =>
+      loadListings(
+        { categoryId: listing?.categoryId, limit: 5, sort: "newest" },
+        signal
+      ),
+    [listing?.categoryId]
+  );
+  const similar = (similarResource.data?.items || []).filter((l) => l.id !== id).slice(0, 4);
+
+  const requireLogin = () => {
+    if (!getSession()) {
+      router.push("/login");
+      return false;
+    }
+    return true;
+  };
+
+  const saveWishlist = async () => {
+    if (!requireLogin() || !listing) return;
+    setActionError("");
+    try {
+      await apiFetch("/api/v1/users/me/wishlist", {
+        method: "POST",
+        body: { listingId: listing.id },
+      });
+      setNotice("Saved to your wishlist.");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to save listing.");
+    }
+  };
+
+  const startConversation = async () => {
+    if (!requireLogin() || !listing) return;
+    setActionError("");
+    try {
+      await apiFetch("/api/v1/conversations", {
+        method: "POST",
+        body: { listingId: listing.id },
+      });
+      setNotice("Conversation started with the seller. Check your notifications for updates.");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to start conversation.");
+    }
+  };
+
+  const placeOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!requireLogin() || !listing) return;
+    setOrdering(true);
+    setActionError("");
+    try {
+      const order = await apiFetch<{ _id: string }>("/api/v1/orders", {
+        method: "POST",
+        body: {
+          listingId: listing.id,
+          shippingAddress: { ...shipping, country: "Bangladesh" },
+        },
+      });
+      setOrderOpen(false);
+      setNotice(`Order placed successfully (${order._id}). Track it in My Orders.`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to place order.");
+    } finally {
+      setOrdering(false);
+    }
+  };
+
+  if (listingResource.loading) {
+    return <div className="mx-auto max-w-7xl px-4 py-16"><LoadingState label="Loading listing…" /></div>;
+  }
+  if (listingResource.error) {
+    return <div className="mx-auto max-w-7xl px-4 py-16"><ErrorState message={listingResource.error} onRetry={listingResource.reload} /></div>;
+  }
+  if (!listing) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold text-slate-900">Listing not found</h1>
+        <p className="mt-2 text-slate-600">The listing you&apos;re looking for may have been removed or doesn&apos;t exist.</p>
+        <Link href="/listings" className="mt-6 inline-flex items-center gap-2 rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white">
+          Back to listings
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -96,7 +221,7 @@ export function ListingDetailClient({ listing }: { listing: Listing }) {
         <div>
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-100">
             <div className="aspect-[4/3]">
-              <img src={listing.images[activeImg]} alt={listing.title} className="h-full w-full object-cover" />
+              <img src={listing.images[activeImg] || listing.images[0]} alt={listing.title} className="h-full w-full object-cover" />
             </div>
           </div>
           {listing.images.length > 1 && (
@@ -119,7 +244,7 @@ export function ListingDetailClient({ listing }: { listing: Listing }) {
           <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-slate-500">
             <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {listing.location}</span>
             <span className="flex items-center gap-1"><Eye className="h-4 w-4" /> {listing.views} views</span>
-            <span>Posted {listing.postedAt}</span>
+            <span>Posted {formatDate(listing.postedAt)}</span>
           </div>
 
           <div className="mt-6 flex items-end gap-3">
@@ -130,11 +255,14 @@ export function ListingDetailClient({ listing }: { listing: Listing }) {
 
           <p className="mt-6 leading-7 text-slate-600">{listing.description}</p>
 
+          {notice && <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
+          {actionError && <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
+
           <div className="mt-8 space-y-3">
-            <button className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800">Buy Now / Place Order</button>
+            <button onClick={() => { setActionError(""); setOrderOpen(true); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800">Buy Now / Place Order</button>
             <div className="grid grid-cols-2 gap-3">
-              <button className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><MessageCircle className="h-4 w-4" /> Chat with Seller</button>
-              <button className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Heart className="h-4 w-4" /> Save</button>
+              <button onClick={() => void startConversation()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><MessageCircle className="h-4 w-4" /> Chat with Seller</button>
+              <button onClick={() => void saveWishlist()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Heart className="h-4 w-4" /> Save</button>
             </div>
             <AiAssistant listingTitle={listing.title} price={formatBDT(listing.price)} />
           </div>
@@ -145,10 +273,10 @@ export function ListingDetailClient({ listing }: { listing: Listing }) {
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-700">{listing.sellerName.charAt(0)}</span>
                 <div>
                   <p className="flex items-center gap-1.5 font-semibold text-slate-900">{listing.sellerName}{listing.sellerVerified && <BadgeCheck className="h-4 w-4 text-emerald-500" />}</p>
-                  <p className="flex items-center gap-1 text-sm text-slate-500"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {listing.sellerRating} rating · Verified seller</p>
+                  <p className="flex items-center gap-1 text-sm text-slate-500"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {listing.sellerRating > 0 ? `${listing.sellerRating} rating · ` : ""}Verified seller</p>
                 </div>
               </div>
-              <button className="text-sm font-medium text-slate-500 hover:text-slate-900"><Share2 className="h-4 w-4" /></button>
+              <button onClick={() => void navigator.clipboard?.writeText(window.location.href)} className="text-sm font-medium text-slate-500 hover:text-slate-900" aria-label="Copy link"><Share2 className="h-4 w-4" /></button>
             </div>
           </div>
 
@@ -174,6 +302,32 @@ export function ListingDetailClient({ listing }: { listing: Listing }) {
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {similar.map((l) => <ListingCard key={l.id} listing={l} />)}
           </div>
+        </div>
+      )}
+
+      {orderOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <form onSubmit={placeOrder} className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-slate-900">Place order</h2>
+              <button type="button" onClick={() => setOrderOpen(false)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            <p className="text-sm text-slate-600">{listing.title} · {formatBDT(listing.price)}</p>
+            {(["fullName", "phone", "addressLine", "city", "postalCode"] as const).map((field) => (
+              <div key={field}>
+                <label className="mb-1 block text-xs font-semibold capitalize text-slate-700">{field.replace(/([A-Z])/g, " $1")}</label>
+                <input
+                  required={field !== "postalCode"}
+                  value={shipping[field]}
+                  onChange={(e) => setShipping((s) => ({ ...s, [field]: e.target.value }))}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+                />
+              </div>
+            ))}
+            <button disabled={ordering} type="submit" className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
+              {ordering ? "Submitting…" : "Confirm order"}
+            </button>
+          </form>
         </div>
       )}
     </div>

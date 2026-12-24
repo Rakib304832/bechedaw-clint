@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Store, BadgeCheck, ShieldCheck, Clock, CheckCircle2, Upload, ArrowRight } from "lucide-react";
+import {
+  Store, BadgeCheck, ShieldCheck, Clock, ArrowRight, CheckCircle2, XCircle,
+} from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { getSession } from "@/lib/auth";
+import { loadMySellerApplication } from "@/lib/api-loaders";
+import { formatDate } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
 
 const steps = [
   { icon: Store, title: "Apply", desc: "Submit your business details and verification document." },
@@ -12,53 +19,95 @@ const steps = [
 
 export function BecomeSellerForm() {
   const [businessName, setBusinessName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [nid, setNid] = useState("");
-  const [category, setCategory] = useState("Electronics");
+  const [nidOrDocument, setNidOrDocument] = useState("");
   const [description, setDescription] = useState("");
-  const [docName, setDocName] = useState("");
   const [agree, setAgree] = useState(false);
-  const [status, setStatus] = useState<"idle" | "loading" | "submitted" | "error">("idle");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
 
-  const onSubmit = (e: React.FormEvent) => {
+  const applicationResource = useApiResource((signal) => {
+    void signal;
+    return getSession() ? loadMySellerApplication() : Promise.resolve(null);
+  }, []);
+  const existing = applicationResource.data;
+
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!agree) { setError("Please confirm the information is accurate and agree to the seller terms."); setStatus("error"); return; }
-    setStatus("loading");
-    setTimeout(() => setStatus("submitted"), 800);
+    if (!getSession()) {
+      setError("Please sign in before applying to become a seller.");
+      return;
+    }
+    if (!agree) {
+      setError("Please confirm the information is accurate and agree to the seller terms.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/v1/seller-applications", {
+        method: "POST",
+        body: {
+          businessName: businessName.trim(),
+          businessDescription: description.trim(),
+          nidOrDocument: nidOrDocument.trim(),
+        },
+      });
+      setSubmitted(true);
+      setShowForm(false);
+      applicationResource.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to submit your application.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  if (status === "submitted") {
+  if (!showForm && (submitted || existing)) {
+    const status = existing?.status || "pending";
+    const Icon = status === "approved" ? CheckCircle2 : status === "rejected" ? XCircle : Clock;
+    const tone = status === "approved"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      : status === "rejected"
+        ? "border-rose-200 bg-rose-50 text-rose-700"
+        : "border-amber-200 bg-amber-50 text-amber-700";
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-8 text-center sm:p-12">
-          <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-            <Clock className="h-7 w-7" />
+        <div className={`rounded-3xl border p-8 text-center sm:p-12 ${tone}`}>
+          <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-white/80">
+            <Icon className="h-7 w-7" />
           </span>
-          <p className="mt-5 inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">Status: Pending review</p>
-          <h1 className="mt-4 text-2xl font-bold text-slate-900">Seller application submitted</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-700">
-            Thanks, <span className="font-medium text-slate-900">{businessName || "seller"}</span>. Your application is pending admin approval.
-            You&apos;ll be able to create listings once an admin approves your seller account.
+          <p className="mt-5 inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold capitalize ring-1 ring-current/20">
+            Status: {status}
           </p>
-          <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-amber-200 bg-white/80 p-4 text-left text-sm">
-            <p className="font-semibold text-slate-900">Application summary</p>
-            <dl className="mt-3 space-y-2 text-slate-600">
-              <div className="flex justify-between gap-4"><dt>Business</dt><dd className="font-medium text-slate-800">{businessName}</dd></div>
-              <div className="flex justify-between gap-4"><dt>Category</dt><dd className="font-medium text-slate-800">{category}</dd></div>
-              <div className="flex justify-between gap-4"><dt>Document</dt><dd className="font-medium text-slate-800">{docName || "Provided"}</dd></div>
-            </dl>
-          </div>
+          <h1 className="mt-4 text-2xl font-bold text-slate-900">
+            {status === "approved"
+              ? "You are a verified seller"
+              : status === "rejected"
+                ? "Application needs attention"
+                : "Seller application submitted"}
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-700">
+            {status === "approved"
+              ? "Your seller account is approved. You can now create listings and manage orders."
+              : status === "rejected"
+                ? "Your application was not approved. You may submit a new application with updated details."
+                : `Thanks, ${existing?.businessName || businessName || "seller"}. Your application is pending admin approval (submitted ${formatDate(existing?.createdAt)}) before you can create listings.`}
+          </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/buyer/dashboard" className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800">
+            <Link href={status === "approved" ? "/seller/dashboard" : "/buyer/dashboard"} className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800">
               Go to dashboard <ArrowRight className="h-4 w-4" />
             </Link>
             <Link href="/listings" className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
               Browse listings
             </Link>
+            {status === "rejected" && (
+              <button onClick={() => setShowForm(true)} className="rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                Apply again
+              </button>
+            )}
           </div>
-          <p className="mt-5 text-xs text-slate-500">Demo only. Real applications will be reviewed via the admin dashboard.</p>
         </div>
       </div>
     );
@@ -111,52 +160,22 @@ export function BecomeSellerForm() {
             <p className="mt-1 text-sm text-slate-600">Tell us about your business. Fields marked * are required.</p>
 
             <form onSubmit={onSubmit} className="mt-6 space-y-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="businessName" className="block text-sm font-medium text-slate-800">Business / seller name *</label>
-                  <input id="businessName" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="e.g. Rahim's Gadgets"
-                    className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-                </div>
-                <div>
-                  <label htmlFor="phone" className="block text-sm font-medium text-slate-800">Phone number *</label>
-                  <input id="phone" required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+880 1XXX-XXXXXX"
-                    className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-                </div>
+              <div>
+                <label htmlFor="businessName" className="block text-sm font-medium text-slate-800">Business / seller name *</label>
+                <input id="businessName" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="e.g. Rahim's Gadgets"
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="nid" className="block text-sm font-medium text-slate-800">NID / document number *</label>
-                  <input id="nid" required value={nid} onChange={(e) => setNid(e.target.value)} placeholder="National ID or document no."
-                    className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-                </div>
-                <div>
-                  <label htmlFor="category" className="block text-sm font-medium text-slate-800">Main product category</label>
-                  <select id="category" value={category} onChange={(e) => setCategory(e.target.value)}
-                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
-                    {["Electronics", "Furniture", "Vehicles", "Books", "Fashion", "Home Appliances", "Other"].map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
+              <div>
+                <label htmlFor="nidOrDocument" className="block text-sm font-medium text-slate-800">NID / verification document number *</label>
+                <input id="nidOrDocument" required value={nidOrDocument} onChange={(e) => setNidOrDocument(e.target.value)} placeholder="National ID or trade license number"
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
               </div>
 
               <div>
                 <label htmlFor="description" className="block text-sm font-medium text-slate-800">Business description *</label>
                 <textarea id="description" required rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What do you plan to sell? Mention item types and condition."
                   className="mt-2 w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-800">Verification document (NID / Trade license) *</label>
-                <label className="mt-2 flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 hover:bg-slate-100">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200">
-                    <Upload className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-800">{docName || "Click to upload a document"}</p>
-                    <p className="text-xs text-slate-500">PNG, JPG or PDF (demo - file is not uploaded)</p>
-                  </div>
-                  <input type="file" className="hidden" accept=".png,.jpg,.jpeg,.pdf" onChange={(e) => setDocName(e.target.files?.[0]?.name || "")} />
-                </label>
               </div>
 
               <label className="flex items-start gap-2 text-sm text-slate-600">
@@ -168,8 +187,8 @@ export function BecomeSellerForm() {
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-500">Applications are reviewed by an admin before approval.</p>
-                <button type="submit" disabled={status === "loading"} className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-70">
-                  {status === "loading" ? "Submitting..." : "Submit application"} <ArrowRight className="h-4 w-4" />
+                <button type="submit" disabled={submitting} className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-70">
+                  {submitting ? "Submitting..." : "Submit application"} <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </form>

@@ -1,5 +1,6 @@
-﻿import Link from "next/link";
-import Image from "next/image";
+﻿"use client";
+
+import Link from "next/link";
 import {
   ArrowRight,
   ShieldCheck,
@@ -14,7 +15,9 @@ import {
 } from "lucide-react";
 import { HeroMarketplace3D } from "@/components/3d/hero-marketplace-3d";
 import { ListingCard } from "@/components/ui/listing-card";
-import { categories, featuredListings } from "@/lib/mock-data";
+import { LoadingState } from "@/components/ui/api-state";
+import { loadCategories, loadListings } from "@/lib/api-loaders";
+import { useApiResource } from "@/lib/use-api-resource";
 
 const steps = [
   { icon: BadgeCheck, title: "Create Account", desc: "Sign up in minutes and verify your profile to join a trusted community." },
@@ -32,6 +35,23 @@ const why = [
 ];
 
 export default function HomePage() {
+  const categoriesResource = useApiResource((signal) =>
+    loadCategories().then((items) => {
+      void signal;
+      return items;
+    }), []
+  );
+  const listingsResource = useApiResource((signal) => loadListings({ limit: 50 }, signal), []);
+
+  const allListings = listingsResource.data?.items || [];
+  const featuredListings = [...allListings]
+    .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured))
+    .slice(0, 4);
+  const categories = (categoriesResource.data || []).map((c) => ({
+    ...c,
+    count: allListings.filter((l) => l.categoryId === c.id).length,
+  }));
+
   return (
     <div className="overflow-x-hidden">
       {/* HERO */}
@@ -89,6 +109,10 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {listingsResource.loading && <LoadingState label="Loading featured listings…" />}
+          {!listingsResource.loading && featuredListings.length === 0 && (
+            <p className="text-sm text-slate-500">No approved listings yet. Check back soon.</p>
+          )}
           {featuredListings.map((l) => (
             <ListingCard key={l.id} listing={l} />
           ))}
@@ -133,10 +157,11 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {categoriesResource.loading && <LoadingState label="Loading categories…" />}
           {categories.map((c) => (
             <Link
               key={c.id}
-              href={`/listings?category=${encodeURIComponent(c.name)}`}
+              href={`/listings?category=${encodeURIComponent(c.id)}`}
               className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm"
             >
               <div className="aspect-[4/3] overflow-hidden">

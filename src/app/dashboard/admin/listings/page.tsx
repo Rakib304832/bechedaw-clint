@@ -3,29 +3,57 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ClipboardCheck, Check, X, Search, Eye } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
-import { formatBDT, listings as allListings } from "@/lib/mock-data";
+import { apiFetch } from "@/lib/api";
+import { loadListings, loadPendingListings } from "@/lib/api-loaders";
+import { formatBDT, formatDate } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
 import type { Listing } from "@/lib/types";
 
-const tabs = ["All", "Pending", "Active", "Approved", "Rejected"] as const;
+const tabs = ["Pending", "Approved", "All"] as const;
 
 export default function AdminListingsPage() {
-  const [active, setActive] = useState<(typeof tabs)[number]>("All");
+  const [active, setActive] = useState<(typeof tabs)[number]>("Pending");
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<Listing[]>(allListings);
+  const [busyId, setBusyId] = useState("");
+  const [actionError, setActionError] = useState("");
 
-  const filtered = useMemo(() => {
+  const pendingResource = useApiResource((signal) => loadPendingListings(signal), []);
+  const approvedResource = useApiResource((signal) => loadListings({ limit: 50 }, signal), []);
+
+  const pending = useMemo(() => pendingResource.data || [], [pendingResource.data]);
+  const approved = useMemo(
+    () => approvedResource.data?.items || [],
+    [approvedResource.data]
+  );
+  const items = useMemo(() => {
+    const combined =
+      active === "Pending" ? pending : active === "Approved" ? approved : [...pending, ...approved];
     const q = query.trim().toLowerCase();
-    return items.filter(
-      (l) =>
-        (active === "All" || l.status.toLowerCase() === active.toLowerCase()) &&
-        (!q || l.title.toLowerCase().includes(q) || l.sellerName.toLowerCase().includes(q))
+    return combined.filter(
+      (l) => !q || l.title.toLowerCase().includes(q) || l.sellerName.toLowerCase().includes(q)
     );
-  }, [items, active, query]);
+  }, [active, pending, approved, query]);
 
-  const decide = (id: string, status: Listing["status"]) => {
-    setItems((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
+  const decide = async (listing: Listing, decision: "approve" | "reject") => {
+    setBusyId(listing.id);
+    setActionError("");
+    try {
+      await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}/${decision}`, {
+        method: "PATCH",
+      });
+      pendingResource.reload();
+      approvedResource.reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to update listing.");
+    } finally {
+      setBusyId("");
+    }
   };
+
+  const loading = pendingResource.loading || approvedResource.loading;
+  const error = pendingResource.error || approvedResource.error;
 
   return (
     <div>
@@ -38,18 +66,18 @@ export default function AdminListingsPage() {
       <div className="grid gap-5 sm:grid-cols-3">
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <p className="text-sm text-amber-700">Needs review</p>
-          <p className="mt-2 text-2xl font-bold text-amber-900">{items.filter((l) => l.status === "pending").length}</p>
-          <p className="mt-2 text-xs text-amber-700">In this demo dataset</p>
+          <p className="mt-2 text-2xl font-bold text-amber-900">{pending.length}</p>
+          <p className="mt-2 text-xs text-amber-700">Pending moderation queue</p>
         </div>
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <p className="text-sm text-emerald-700">Live listings</p>
-          <p className="mt-2 text-2xl font-bold text-emerald-900">{items.filter((l) => l.status === "active" || l.status === "approved").length}</p>
+          <p className="mt-2 text-2xl font-bold text-emerald-900">{approved.length}</p>
           <p className="mt-2 text-xs text-emerald-700">Visible to buyers</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Total reviewed</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{items.length}</p>
-          <p className="mt-2 text-xs text-slate-500">All submitted items</p>
+          <p className="text-sm text-slate-500">Total shown</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{pending.length + approved.length}</p>
+          <p className="mt-2 text-xs text-slate-500">Pending and approved items</p>
         </div>
       </div>
 
@@ -80,9 +108,13 @@ export default function AdminListingsPage() {
         </div>
       </div>
 
+      {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
+      {loading && <div className="mt-6"><LoadingState label="Loading listings…" /></div>}
+      {!loading && error && <div className="mt-6"><ErrorState message={error} onRetry={() => { pendingResource.reload(); approvedResource.reload(); }} /></div>}
+
       <div className="mt-6 space-y-4">
-        {filtered.length > 0 ? (
-          filtered.map((listing) => (
+        {!loading && !error && items.length > 0 ? (
+          items.map((listing) => (
             <div key={listing.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={listing.images[0]} alt="" className="h-20 w-20 flex-none rounded-xl object-cover" />
@@ -100,47 +132,43 @@ export default function AdminListingsPage() {
                   <span className="font-semibold text-slate-800">{formatBDT(listing.price)}</span>
                   <span>Seller: {listing.sellerName}</span>
                   <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> {listing.views} views</span>
-                  <span>Posted {listing.postedAt}</span>
+                  <span>Posted {formatDate(listing.postedAt)}</span>
                 </div>
               </div>
               <div className="flex flex-none gap-2">
-                {listing.status !== "approved" && listing.status !== "active" && (
-                  <button
-                    onClick={() => decide(listing.id, "approved")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-                  >
-                    <Check className="h-4 w-4" /> Approve
-                  </button>
-                )}
-                {listing.status !== "rejected" && (
-                  <button
-                    onClick={() => decide(listing.id, "rejected")}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50"
-                  >
-                    <X className="h-4 w-4" /> Reject
-                  </button>
-                )}
-                {listing.status === "rejected" && (
-                  <button
-                    onClick={() => decide(listing.id, "pending")}
-                    className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                  >
-                    Reset to pending
-                  </button>
+                {listing.status === "pending" ? (
+                  <>
+                    <button
+                      disabled={busyId === listing.id}
+                      onClick={() => void decide(listing, "approve")}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <Check className="h-4 w-4" /> Approve
+                    </button>
+                    <button
+                      disabled={busyId === listing.id}
+                      onClick={() => void decide(listing, "reject")}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                    >
+                      <X className="h-4 w-4" /> Reject
+                    </button>
+                  </>
+                ) : (
+                  <Link href={`/listings/${listing.id}`} className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                    View listing
+                  </Link>
                 )}
               </div>
             </div>
           ))
-        ) : (
+        ) : !loading && !error ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
             <ClipboardCheck className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-4 text-lg font-semibold text-slate-900">No listings found</p>
             <p className="mt-2 text-sm text-slate-600">Try a different filter or search term.</p>
           </div>
-        )}
+        ) : null}
       </div>
-
-      <p className="mt-5 text-xs text-slate-500">Demo moderation — decisions are local to this session only.</p>
     </div>
   );
 }

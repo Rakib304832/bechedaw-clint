@@ -10,17 +10,22 @@ import {
   MapPin,
   CreditCard,
 } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
-import { formatBDT, mockOrders } from "@/lib/mock-data";
+import { loadMyOrders } from "@/lib/api-loaders";
+import { formatBDT, formatDate } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
 
-const tabs = ["All", "Pending", "Shipped", "Delivered"] as const;
+const tabs = ["All", "Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"] as const;
 
 export default function UserOrdersPage() {
   const [active, setActive] = useState<(typeof tabs)[number]>("All");
   const [query, setQuery] = useState("");
+  const resource = useApiResource((signal) => loadMyOrders(signal), []);
+  const allOrders = useMemo(() => resource.data || [], [resource.data]);
 
   const orders = useMemo(() => {
-    return mockOrders.filter((o) => {
+    return allOrders.filter((o) => {
       const matchesTab = active === "All" || o.status.toLowerCase() === active.toLowerCase();
       const q = query.trim().toLowerCase();
       const matchesQuery =
@@ -30,7 +35,7 @@ export default function UserOrdersPage() {
         o.sellerName.toLowerCase().includes(q);
       return matchesTab && matchesQuery;
     });
-  }, [active, query]);
+  }, [allOrders, active, query]);
 
   return (
     <div>
@@ -46,8 +51,8 @@ export default function UserOrdersPage() {
           {tabs.map((t) => {
             const count =
               t === "All"
-                ? mockOrders.length
-                : mockOrders.filter((o) => o.status.toLowerCase() === t.toLowerCase()).length;
+                ? allOrders.length
+                : allOrders.filter((o) => o.status.toLowerCase() === t.toLowerCase()).length;
             return (
               <button
                 key={t}
@@ -79,13 +84,15 @@ export default function UserOrdersPage() {
       </div>
 
       <div className="mt-6 space-y-4">
-        {orders.length > 0 ? (
+        {resource.loading && <LoadingState label="Loading orders…" />}
+        {resource.error && <ErrorState message={resource.error} onRetry={resource.reload} />}
+        {!resource.loading && !resource.error && orders.length > 0 ? (
           orders.map((order) => (
             <div key={order.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                   <span className="font-semibold text-slate-800">{order.id}</span>
-                  <span>Placed {order.date}</span>
+                  <span>Placed {formatDate(order.date)}</span>
                   <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {order.sellerName}</span>
                 </div>
                 <StatusBadge status={order.status} />

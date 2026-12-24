@@ -1,8 +1,7 @@
 ﻿import Link from "next/link";
-import Image from "next/image";
 import { MapPin, Eye, BadgeCheck, Heart } from "lucide-react";
 import { Card3DTilt } from "@/components/3d/product-card-tilt";
-import { formatBDT } from "@/lib/mock-data";
+import { formatBDT } from "@/lib/format";
 import type { Listing } from "@/lib/types";
 
 const conditionStyles: Record<string, string> = {
@@ -62,7 +61,11 @@ export function ListingCard({ listing }: { listing: Listing }) {
                 {listing.sellerName}
                 {listing.sellerVerified && <BadgeCheck className="h-3.5 w-3.5 text-emerald-500" />}
               </p>
-              <p className="text-[11px] text-slate-400">★ {listing.sellerRating} seller</p>
+              <p className="text-[11px] text-slate-400">
+                {listing.sellerRating > 0
+                  ? `★ ${listing.sellerRating} seller`
+                  : "Verified seller"}
+              </p>
             </div>
           </div>
         </div>

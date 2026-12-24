@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   Package,
@@ -9,8 +11,12 @@ import {
   Sparkles,
   ChevronRight,
 } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatCard, StatusBadge, toneClasses } from "@/components/dashboard/ui";
-import { featuredListings, formatBDT, mockOrders, stats } from "@/lib/mock-data";
+import { loadListings, loadMyOrders, loadUserOverview } from "@/lib/api-loaders";
+import { formatBDT, formatDate } from "@/lib/format";
+import { useApiResource } from "@/lib/use-api-resource";
+import { useAuthSession } from "@/lib/use-auth-session";
 
 const quickActions = [
   { href: "/listings", label: "Browse marketplace", desc: "Discover verified pre-owned goods", icon: ShoppingBag, tone: "emerald" as const },
@@ -20,46 +26,37 @@ const quickActions = [
 ];
 
 export default function UserDashboardPage() {
-  const recentOrders = mockOrders.slice(0, 3);
+  const session = useAuthSession();
+  const overviewResource = useApiResource((signal) => loadUserOverview(signal), []);
+  const ordersResource = useApiResource((signal) => loadMyOrders(signal), []);
+  const listingsResource = useApiResource(
+    (signal) => loadListings({ limit: 4 }, signal),
+    []
+  );
+
+  const overview = overviewResource.data;
+  const recentOrders = (ordersResource.data || []).slice(0, 3);
+  const recommended = (listingsResource.data?.items || []).slice(0, 4);
+
+  if (overviewResource.loading) return <LoadingState />;
+  if (overviewResource.error) {
+    return <ErrorState message={overviewResource.error} onRetry={overviewResource.reload} />;
+  }
 
   return (
     <div>
       <PageHeader
         eyebrow="Buyer dashboard"
-        title="Welcome back, Rakib"
+        title={`Welcome back, ${session?.name?.split(" ")[0] || "Buyer"}`}
         description="Here's a snapshot of your buying activity on Bechedaw."
         action={{ href: "/listings", label: "Browse listings" }}
       />
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total orders"
-          value={String(stats.user.totalOrders)}
-          note="Across all categories"
-          icon={Package}
-          tone="emerald"
-        />
-        <StatCard
-          label="Total spent"
-          value={formatBDT(stats.user.totalSpent)}
-          note="Saved vs. buying new"
-          icon={Wallet}
-          tone="cyan"
-        />
-        <StatCard
-          label="Wishlist items"
-          value={String(stats.user.wishlistCount)}
-          note="Saved for later"
-          icon={Heart}
-          tone="rose"
-        />
-        <StatCard
-          label="Reviews given"
-          value={String(stats.user.reviewsGiven)}
-          note="Helping the community"
-          icon={Star}
-          tone="amber"
-        />
+        <StatCard label="Total orders" value={String(overview?.totalOrders ?? 0)} note="Across all categories" icon={Package} tone="emerald" />
+        <StatCard label="Total spent" value={formatBDT(overview?.totalSpent)} note="From your orders" icon={Wallet} tone="cyan" />
+        <StatCard label="Wishlist items" value={String(overview?.wishlistCount ?? 0)} note="Saved for later" icon={Heart} tone="rose" />
+        <StatCard label="Reviews given" value={String(overview?.recentReviews?.length ?? 0)} note="Recent feedback" icon={Star} tone="amber" />
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-3">
@@ -76,6 +73,9 @@ export default function UserDashboardPage() {
             </div>
 
             <div className="divide-y divide-slate-100">
+              {recentOrders.length === 0 && (
+                <p className="px-5 py-8 text-center text-sm text-slate-500">No orders yet. Browse listings to place your first order.</p>
+              )}
               {recentOrders.map((order) => (
                 <div key={order.id} className="flex items-center gap-4 px-5 py-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -83,7 +83,7 @@ export default function UserDashboardPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900">{order.listingTitle}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {order.id} · {order.date} · {order.sellerName}
+                      {order.id} · {formatDate(order.date)} · {order.sellerName}
                     </p>
                   </div>
                   <div className="hidden sm:block">
@@ -138,7 +138,7 @@ export default function UserDashboardPage() {
           </Link>
         </div>
         <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          {featuredListings.map((listing) => (
+          {recommended.map((listing) => (
             <Link
               key={listing.id}
               href={`/listings/${listing.id}`}

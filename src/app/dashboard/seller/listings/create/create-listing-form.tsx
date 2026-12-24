@@ -11,39 +11,81 @@ import {
   Sparkles,
   ShieldCheck,
 } from "lucide-react";
+import { ErrorState } from "@/components/ui/api-state";
 import { PageHeader } from "@/components/dashboard/ui";
-import { categories } from "@/lib/mock-data";
+import { apiFetch } from "@/lib/api";
+import { loadCategories } from "@/lib/api-loaders";
+import { useApiResource } from "@/lib/use-api-resource";
 import type { Condition } from "@/lib/types";
 
-const conditions: Condition[] = ["New", "Like New", "Used", "Refurbished"];
+const conditions: { label: Condition; value: string }[] = [
+  { label: "New", value: "new" },
+  { label: "Like New", value: "like-new" },
+  { label: "Used", value: "used" },
+  { label: "Refurbished", value: "refurbished" },
+];
 
 export function CreateListingForm() {
+  const categoriesResource = useApiResource((signal) =>
+    loadCategories().then((items) => {
+      void signal;
+      return items;
+    }), []
+  );
+  const categories = categoriesResource.data || [];
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-  const [originalPrice, setOriginalPrice] = useState("");
-  const [category, setCategory] = useState(categories[0].name);
-  const [condition, setCondition] = useState<Condition>("Like New");
+  const [categoryId, setCategoryId] = useState("");
+  const [condition, setCondition] = useState("like-new");
   const [location, setLocation] = useState("");
   const [imageUrl, setImageUrl] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "submitted" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "submitted">("idle");
   const [error, setError] = useState("");
 
-  const onSubmit = (e: React.FormEvent) => {
+  const selectedCategory = categoryId || categories[0]?.id || "";
+
+  const reset = () => {
+    setStatus("idle");
+    setTitle(""); setDescription(""); setPrice(""); setCategoryId("");
+    setLocation(""); setImageUrl(""); setCondition("like-new");
+  };
+
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (!title.trim() || !description.trim() || !price || !location.trim()) {
       setError("Please fill in the title, description, price, and location.");
-      setStatus("error");
       return;
     }
     if (Number(price) <= 0) {
       setError("Price must be greater than zero.");
-      setStatus("error");
+      return;
+    }
+    if (!selectedCategory) {
+      setError("Categories are still loading. Try again in a moment.");
       return;
     }
     setStatus("loading");
-    setTimeout(() => setStatus("submitted"), 700);
+    try {
+      await apiFetch("/api/v1/listings", {
+        method: "POST",
+        body: {
+          title: title.trim(),
+          description: description.trim(),
+          price: Number(price),
+          categoryId: selectedCategory,
+          condition,
+          location: location.trim(),
+          images: imageUrl.trim() ? [imageUrl.trim()] : [],
+        },
+      });
+      setStatus("submitted");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to submit your listing.");
+      setStatus("idle");
+    }
   };
 
   if (status === "submitted") {
@@ -66,19 +108,10 @@ export function CreateListingForm() {
             <Link href="/dashboard/seller/listings" className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800">
               View my listings <ArrowRight className="h-4 w-4" />
             </Link>
-            <button
-              onClick={() => {
-                setStatus("idle");
-                setTitle(""); setDescription(""); setPrice(""); setOriginalPrice("");
-                setLocation(""); setImageUrl(""); setCondition("Like New");
-                setCategory(categories[0].name);
-              }}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-            >
+            <button onClick={reset} className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
               <PlusCircle className="h-4 w-4" /> Add another
             </button>
           </div>
-          <p className="mt-5 text-xs text-slate-500">Demo only. Real listings are moderated by an admin before going live.</p>
         </div>
       </div>
     );
@@ -106,6 +139,8 @@ export function CreateListingForm() {
               <input
                 id="title"
                 required
+                minLength={3}
+                maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. iPhone 13 Pro (128GB) - Graphite"
@@ -118,6 +153,7 @@ export function CreateListingForm() {
               <textarea
                 id="description"
                 required
+                minLength={10}
                 rows={5}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -141,54 +177,43 @@ export function CreateListingForm() {
                 />
               </div>
               <div>
-                <label htmlFor="originalPrice" className="block text-sm font-medium text-slate-800">Original price (৳) <span className="font-normal text-slate-400">optional</span></label>
-                <input
-                  id="originalPrice"
-                  type="number"
-                  min={0}
-                  value={originalPrice}
-                  onChange={(e) => setOriginalPrice(e.target.value)}
-                  placeholder="e.g. 32000"
-                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                />
+                <label htmlFor="category" className="block text-sm font-medium text-slate-800">Category *</label>
+                <select
+                  id="category"
+                  required
+                  value={selectedCategory}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                >
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
               </div>
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <label htmlFor="category" className="block text-sm font-medium text-slate-800">Category</label>
-                <select
-                  id="category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                >
-                  {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-                </select>
-              </div>
-              <div>
                 <label htmlFor="condition" className="block text-sm font-medium text-slate-800">Condition</label>
                 <select
                   id="condition"
                   value={condition}
-                  onChange={(e) => setCondition(e.target.value as Condition)}
+                  onChange={(e) => setCondition(e.target.value)}
                   className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                 >
-                  {conditions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {conditions.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
               </div>
-            </div>
-
-            <div>
-              <label htmlFor="location" className="block text-sm font-medium text-slate-800">Location *</label>
-              <input
-                id="location"
-                required
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g. Dhaka, Uttara"
-                className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              />
+              <div>
+                <label htmlFor="location" className="block text-sm font-medium text-slate-800">Location *</label>
+                <input
+                  id="location"
+                  required
+                  minLength={2}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g. Dhaka, Uttara"
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                />
+              </div>
             </div>
 
             <div>
@@ -214,6 +239,9 @@ export function CreateListingForm() {
               )}
             </div>
 
+            {categoriesResource.error && (
+              <ErrorState message={categoriesResource.error} onRetry={categoriesResource.reload} />
+            )}
             {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
             <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -236,9 +264,9 @@ export function CreateListingForm() {
             <ul className="mt-3 space-y-2 text-sm text-emerald-800">
               {[
                 "Use a clear, specific title with the brand/model.",
-                "Add 4+ real photos from different angles.",
+                "Add real photos from different angles.",
                 "Describe flaws honestly to avoid disputes.",
-                "Add the original price to show the value.",
+                "Include a pickup-friendly location.",
               ].map((tip) => (
                 <li key={tip} className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-emerald-600" /> {tip}
