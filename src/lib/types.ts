@@ -10,6 +10,7 @@ export interface Category {
   slug: string;
   description: string;
   image: string;
+  isActive: boolean;
   count: number;
 }
 

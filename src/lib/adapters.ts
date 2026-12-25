@@ -33,6 +33,7 @@ export interface RawCategory {
   name: string;
   slug?: string;
   description?: string;
+  image?: string;
   isActive?: boolean;
   listingCount?: number;
 }
@@ -148,7 +149,8 @@ export function adaptCategory(raw: RawCategory): Category {
     name: raw.name,
     slug: raw.slug || raw.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
     description: raw.description || "",
-    image: categoryImage(raw.name),
+    image: raw.image || categoryImage(raw.name),
+    isActive: raw.isActive !== false,
     count: raw.listingCount ?? 0,
   };
 }
