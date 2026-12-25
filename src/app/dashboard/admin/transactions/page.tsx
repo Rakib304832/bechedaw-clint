@@ -38,12 +38,14 @@ export default function AdminTransactionsPage() {
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3 font-semibold">Transaction</th><th className="px-5 py-3 font-semibold">Order</th><th className="px-5 py-3 font-semibold">Provider</th><th className="px-5 py-3 font-semibold">Amount</th><th className="px-5 py-3 font-semibold">Status</th><th className="px-5 py-3 font-semibold">Date</th></tr></thead>
+            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3 font-semibold">Transaction</th><th className="px-5 py-3 font-semibold">Order</th><th className="px-5 py-3 font-semibold">Buyer</th><th className="px-5 py-3 font-semibold">Seller</th><th className="px-5 py-3 font-semibold">Method</th><th className="px-5 py-3 font-semibold">Amount</th><th className="px-5 py-3 font-semibold">Status</th><th className="px-5 py-3 font-semibold">Date</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {!resource.loading && !resource.error && items.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50/60">
                   <td className="px-5 py-4"><p className="font-medium text-slate-900">{p.transactionId || p.id}</p><p className="text-xs text-slate-500">{p.id}</p></td>
                   <td className="px-5 py-4 text-slate-600">{p.orderId}</td>
+                  <td className="px-5 py-4 text-slate-600">{p.buyerName || "—"}</td>
+                  <td className="px-5 py-4 text-slate-600">{p.sellerName || "—"}</td>
                   <td className="px-5 py-4 capitalize text-slate-600">{p.provider}</td>
                   <td className="px-5 py-4 font-semibold text-slate-900">{formatBDT(p.amount)} <span className="text-xs font-normal text-slate-400">{p.currency}</span></td>
                   <td className="px-5 py-4"><StatusBadge status={p.status} /></td>

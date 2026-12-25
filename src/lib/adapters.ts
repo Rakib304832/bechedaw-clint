@@ -24,6 +24,8 @@ export interface RawRef {
   price?: number;
   amount?: number;
   status?: string;
+  buyerId?: RawRef;
+  sellerId?: RawRef;
 }
 
 export type RawId = string | RawRef | null | undefined;
@@ -252,6 +254,8 @@ export function adaptAdminUser(raw: RawUser): AdminUser {
 
 export interface RawPayment {
   _id: string;
+  buyerName?: string;
+  sellerName?: string;
   orderId?: string | RawRef;
   transactionId?: string;
   amount: number;
@@ -265,9 +269,12 @@ export interface RawPayment {
 
 export function adaptPayment(raw: RawPayment): Payment {
   const method = (raw.method || raw.provider || "stripe") as Payment["method"];
+  const order = raw.orderId && typeof raw.orderId === "object" ? raw.orderId : null;
   return {
     id: raw._id,
     orderId: refId(raw.orderId),
+    buyerName: raw.buyerName || refName(order?.buyerId, ""),
+    sellerName: raw.sellerName || refName(order?.sellerId, ""),
     transactionId: raw.transactionId || "",
     amount: raw.amount || 0,
     currency: raw.currency || "BDT",

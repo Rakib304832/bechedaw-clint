@@ -112,6 +112,8 @@ export interface Payment {
   method: "stripe" | "sslcommerz" | string;
   provider: string;
   status: "pending" | "paid" | "failed" | "refunded" | "initiated" | "cancelled";
+  buyerName?: string;
+  sellerName?: string;
   createdAt: string;
   paidAt?: string;
 }
