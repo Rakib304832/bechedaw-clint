@@ -171,21 +171,51 @@ export function ListingDetailClient({ id }: { id: string }) {
 
   const placeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!requireLogin() || !listing) return;
+    if (!listing) return;
+    if (!getSession()) {
+      toast.error("Please sign in to place an order.");
+      router.push("/login");
+      return;
+    }
     setOrdering(true);
     setActionError("");
     try {
-      const order = await apiFetch<{ _id: string }>("/api/v1/orders", {
+      const order = await apiFetch<{ _id?: string; id?: string }>("/api/v1/orders", {
         method: "POST",
         body: {
           listingId: listing.id,
           shippingAddress: { ...shipping, country: "Bangladesh" },
         },
       });
+      const orderId = order?._id || order?.id || "";
       setOrderOpen(false);
-      setNotice(`Order placed successfully (${order._id}). Track it in My Orders.`);
+      toast.success("Order placed. Redirecting to secure payment...");
+
+      if (orderId) {
+        try {
+          const payment = await apiFetch<{ gatewayUrl?: string }>("/api/v1/payments/sslcommerz/initiate", {
+            method: "POST",
+            body: { orderId },
+          });
+          if (payment?.gatewayUrl) {
+            window.location.href = payment.gatewayUrl;
+            return;
+          }
+        } catch (payErr) {
+          const payMsg = payErr instanceof Error ? payErr.message : "Payment gateway could not be started.";
+          toast.error(payMsg + " You can pay from the order page.");
+          router.push(`/dashboard/user/orders/${orderId}?pay=1`);
+          return;
+        }
+        router.push(`/dashboard/user/orders/${orderId}?pay=1`);
+        return;
+      }
+
+      setNotice("Order placed successfully. Track it in My Orders.");
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Unable to place order.");
+      const msg = err instanceof Error ? err.message : "Unable to place order.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setOrdering(false);
     }
@@ -335,4 +365,6 @@ export function ListingDetailClient({ id }: { id: string }) {
     </div>
   );
 }
+
+
 
