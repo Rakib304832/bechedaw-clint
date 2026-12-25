@@ -24,6 +24,7 @@ import type { AdminUser, AppNotification, Category, Listing, Order, Payment, Rev
 export interface ListingQuery {
   search?: string;
   categoryId?: string;
+  sellerId?: string;
   minPrice?: number | string;
   maxPrice?: number | string;
   condition?: string;

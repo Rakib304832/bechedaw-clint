@@ -1,12 +1,12 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, Users, ShieldCheck, Store, User, Ban, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Users, ShieldCheck, Store, User, Ban, CheckCircle2, ChevronLeft, ChevronRight, Eye, X, Package, ShoppingBag } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { apiFetch } from "@/lib/api";
 import { loadAdminUsers } from "@/lib/api-loaders";
-import { formatDate } from "@/lib/format";
+import { formatBDT, formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
 import type { AdminUser, Role } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -33,6 +33,10 @@ export default function AdminUsersPage() {
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
+  const [detailUser, setDetailUser] = useState<AdminUser | null>(null);
+  const [detail, setDetail] = useState<any>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
 
   const resource = useApiResource(
     (signal) => loadAdminUsers({ page, limit: 10, role: active === "All" ? undefined : active, search: query.trim() || undefined }, signal),
@@ -46,6 +50,40 @@ export default function AdminUsersPage() {
 
   useEffect(() => { setPage(1); }, [active, query]);
 
+  const openDetail = async (u: AdminUser) => {
+    setDetailUser(u);
+    setDetail(null);
+    setDetailError("");
+    setDetailLoading(true);
+    try {
+      const data = await apiFetch<any>(`/api/v1/users/${encodeURIComponent(u.id)}`);
+      setDetail(data);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to load user details.";
+      setDetailError(msg);
+      toast.error(msg);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const doPromote = async (u: AdminUser) => {
+    setBusyId(u.id);
+    setActionError("");
+    try {
+      await apiFetch(`/api/v1/users/${encodeURIComponent(u.id)}/promote-seller`, { method: "PATCH" });
+      toast.success(`${u.name} is now an approved seller.`);
+      setDetailUser(null);
+      resource.reload();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to promote user.";
+      setActionError(msg);
+      toast.error(msg);
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const doToggleStatus = async () => {
     if (!confirmUser) return;
     const user = confirmUser;
@@ -58,6 +96,7 @@ export default function AdminUsersPage() {
       });
       toast.success(user.status === "active" ? "User suspended." : "User activated.");
       setConfirmUser(null);
+      if (detailUser?.id === user.id) setDetailUser(null);
       resource.reload();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unable to update user status.";
@@ -169,18 +208,26 @@ export default function AdminUsersPage() {
                         {u.role === "admin" ? (
                           <span className="text-xs text-slate-400">Protected</span>
                         ) : (
-                          <button
-                            disabled={isBusy}
-                            onClick={() => setConfirmUser(u)}
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${
-                              u.status === "active"
-                                ? "border-rose-200 text-rose-600 hover:bg-rose-50"
-                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                            }`}
-                          >
-                            {u.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                            {isBusy ? "Saving..." : u.status === "active" ? "Suspend" : "Activate"}
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => void openDetail(u)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              <Eye className="h-3.5 w-3.5" /> Details
+                            </button>
+                            <button
+                              disabled={isBusy}
+                              onClick={() => setConfirmUser(u)}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${
+                                u.status === "active"
+                                  ? "border-rose-200 text-rose-600 hover:bg-rose-50"
+                                  : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                              }`}
+                            >
+                              {u.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                              {isBusy ? "Saving..." : u.status === "active" ? "Suspend" : "Activate"}
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -207,6 +254,81 @@ export default function AdminUsersPage() {
           </div>
         )}
       </div>
+
+      {detailUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={() => setDetailUser(null)}>
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-bold text-slate-900">{detailUser.name}</h3>
+                <p className="text-sm text-slate-500">{detailUser.email}</p>
+              </div>
+              <button onClick={() => setDetailUser(null)} aria-label="Close" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+            </div>
+            {detailLoading && <div className="mt-5"><LoadingState label="Loading user details..." /></div>}
+            {detailError && <p className="mt-5 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{detailError}</p>}
+            {detail && (
+              <div className="mt-5 space-y-5">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs text-slate-500">Listings</p>
+                    <p className="mt-1 text-xl font-bold text-slate-900">{detail.stats?.listings ?? 0}</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs text-slate-500">Sales received</p>
+                    <p className="mt-1 text-xl font-bold text-slate-900">{detail.stats?.ordersReceived ?? 0}</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs text-slate-500">Revenue</p>
+                    <p className="mt-1 text-xl font-bold text-emerald-700">{formatBDT(detail.stats?.revenue ?? 0)}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+                  <span className="rounded-full bg-slate-100 px-3 py-1">Role: {detailUser.role}</span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1">Joined: {formatDate(detailUser.joinedAt)}</span>
+                  {detail.phone && <span className="rounded-full bg-slate-100 px-3 py-1">Phone: {detail.phone}</span>}
+                  {detail.businessName && <span className="rounded-full bg-slate-100 px-3 py-1">Business: {detail.businessName}</span>}
+                </div>
+                {detailUser.role !== "admin" && detailUser.role !== "seller" && detailUser.status === "active" && (
+                  <button
+                    disabled={busyId === detailUser.id}
+                    onClick={() => void doPromote(detailUser)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    <Store className="h-4 w-4" /> {busyId === detailUser.id ? "Promoting..." : "Promote to seller"}
+                  </button>
+                )}
+                <div>
+                  <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><ShoppingBag className="h-4 w-4" /> Orders placed</h4>
+                  {(detail.recentOrders || []).length === 0 ? <p className="mt-2 text-sm text-slate-500">No orders yet.</p> : (
+                    <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      {detail.recentOrders.map((o: any) => (
+                        <li key={o._id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                          <span className="truncate">{o.listingId?.title || "Order"} · {o.status}</span>
+                          <span className="font-semibold">{formatBDT(o.amount ?? 0)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Package className="h-4 w-4" /> Recent sales</h4>
+                  {(detail.recentSales || []).length === 0 ? <p className="mt-2 text-sm text-slate-500">No sales yet.</p> : (
+                    <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      {detail.recentSales.map((o: any) => (
+                        <li key={o._id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                          <span className="truncate">{o.listingId?.title || "Sale"} · {o.buyerId?.name || "Buyer"} · {o.status}</span>
+                          <span className="font-semibold">{formatBDT(o.amount ?? 0)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={!!confirmUser}
