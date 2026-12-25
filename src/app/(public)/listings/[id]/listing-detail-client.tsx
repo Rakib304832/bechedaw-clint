@@ -184,12 +184,20 @@ export function ListingDetailClient({ id }: { id: string }) {
         method: "POST",
         body: {
           listingId: listing.id,
-          shippingAddress: { ...shipping, country: "Bangladesh" },
+          shippingAddress: {
+            fullName: shipping.fullName.trim(),
+            phone: shipping.phone.trim(),
+            addressLine: shipping.addressLine.trim(),
+            city: shipping.city.trim(),
+            postalCode: shipping.postalCode.trim(),
+            country: "Bangladesh",
+          },
         },
       });
       const orderId = order?._id || order?.id || "";
       setOrderOpen(false);
-      toast.success("Order placed. Redirecting to secure payment...");
+      setNotice(`Order placed successfully${orderId ? ` (#${orderId.slice(-8).toUpperCase()})` : ""}. Redirecting to payment...`);
+      toast.success("Order placed successfully! Redirecting to payment...");
 
       if (orderId) {
         try {
@@ -210,8 +218,6 @@ export function ListingDetailClient({ id }: { id: string }) {
         router.push(`/dashboard/user/orders/${orderId}?pay=1`);
         return;
       }
-
-      setNotice("Order placed successfully. Track it in My Orders.");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unable to place order.";
       setActionError(msg);
