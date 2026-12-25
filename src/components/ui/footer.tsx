@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
 import { ShoppingBag, Mail, MapPin, Phone } from "lucide-react";
+import { NewsletterForm } from "./newsletter-form";
 
 function FacebookIcon({ className }: { className?: string }) {
   return (
@@ -26,7 +27,7 @@ function InstagramIcon({ className }: { className?: string }) {
 export function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-slate-950 text-slate-300">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-5 lg:px-8">
         <div>
           <Link href="/" className="flex items-center gap-2 font-bold text-white">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-white">
@@ -58,7 +59,7 @@ export function Footer() {
             <li><Link href="/listings" className="hover:text-emerald-400">Browse Listings</Link></li>
             <li><Link href="/categories" className="hover:text-emerald-400">Categories</Link></li>
             <li><Link href="/become-seller" className="hover:text-emerald-400">Become a Seller</Link></li>
-            <li><Link href="/buyer/dashboard" className="hover:text-emerald-400">My Dashboard</Link></li>
+            <li><Link href="/dashboard" className="hover:text-emerald-400">My Dashboard</Link></li>
           </ul>
         </div>
 
@@ -71,6 +72,8 @@ export function Footer() {
             <li><Link href="/privacy" className="hover:text-emerald-400">Privacy Policy</Link></li>
           </ul>
         </div>
+
+        <NewsletterForm />
 
         <div>
           <h4 className="text-sm font-semibold text-white">Contact</h4>
