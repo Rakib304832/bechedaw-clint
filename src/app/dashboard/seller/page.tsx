@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatCard, StatusBadge } from "@/components/dashboard/ui";
+import { PaymentHistory } from "@/components/dashboard/payment-history";
 import { loadMyListings, loadSellerOverview } from "@/lib/api-loaders";
 import { formatBDT } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
@@ -115,6 +116,10 @@ export default function SellerDashboardPage() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="mt-8">
+        <PaymentHistory scope="seller" />
       </div>
     </div>
   );

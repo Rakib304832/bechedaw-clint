@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatCard, StatusBadge } from "@/components/dashboard/ui";
+import { PaymentHistory } from "@/components/dashboard/payment-history";
 import {
   loadAdminOverview,
   loadPendingListings,
@@ -203,6 +204,10 @@ export default function AdminDashboardPage() {
         <Link href="/dashboard/admin/sellers" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800">
           Review all <ArrowRight className="h-4 w-4" />
         </Link>
+      </div>
+
+      <div className="mt-8">
+        <PaymentHistory scope="admin" />
       </div>
     </div>
   );

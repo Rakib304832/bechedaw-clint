@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatCard, StatusBadge, toneClasses } from "@/components/dashboard/ui";
+import { PaymentHistory } from "@/components/dashboard/payment-history";
 import { loadListings, loadMyOrders, loadUserOverview } from "@/lib/api-loaders";
 import { formatBDT, formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
@@ -156,6 +157,10 @@ export default function UserDashboardPage() {
             </Link>
           ))}
         </div>
+      </div>
+
+      <div className="mt-8">
+        <PaymentHistory scope="buyer" />
       </div>
     </div>
   );
