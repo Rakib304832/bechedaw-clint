@@ -1,37 +1,74 @@
-# Bechedaw.com — Client
+# Bechedaw.com — Community Buy & Sell Marketplace (Client)
 
-The Next.js (App Router) frontend for **Bechedaw.com**, a verified community marketplace for buying and selling pre-owned goods in Bangladesh. This client talks to the real Express/MongoDB API at `http://localhost:5000` (all endpoints under `/api/v1`).
+**Project name:** Bechedaw.com — Community Buy & Sell Marketplace for Pre-Owned Goods
 
-## Overview
+**Purpose:** A full-stack, role-based community marketplace for buying and selling pre-owned goods in Bangladesh. It replaces fragmented, unverified social-media buy-and-sell groups with a centralised, searchable marketplace featuring verified sellers, moderated listings, secure online payments, buyer reviews, admin analytics, and a Gemini-powered AI shopping assistant.
 
-Bechedaw replaces informal, unverified social media buy-and-sell groups with a structured, secure, and trusted platform. This repository contains the **Next.js frontend**; authentication, RBAC, data, payments, search/aggregations, and Gemini AI are implemented by the backend service.
+**Live URL:** http://localhost:3000 (local production/dev) · *Deployment URL: set this to the deployed frontend origin after publishing (for example `https://bechedaw-client.vercel.app`).*
 
-### Core features
-- Public marketplace: home, browse listings (search/filter/sort/pagination), listing details, categories
-- Real JWT login/register (BetterAuth + JWT RBAC) and server-verified role sessions
-- Role-based dashboards: Buyer, Seller, Admin (orders, reviews, listings, moderation, analytics)
-- Real API mutations: place order, wishlist, seller application, create/delete listing, reviews, user ban, listing/seller moderation
-- AI shopping assistant on listing details via `POST /api/v1/ai/ask` (Gemini via backend env vars)
-- Responsive UI with 3D/motion accents (Framer Motion + Lucide icons)
-- Support pages: contact, terms, privacy, and a custom 404
+**Backend API:** `NEXT_PUBLIC_API_URL` (default `http://localhost:5000`), serving all `/api/v1/*` endpoints from the companion `bechedaw-server` repository.
 
-## Tech stack & npm packages
+---
 
-- **Runtime:** Next.js `16.5.3`, React `19.3.1`, React DOM `19.3.1`, TypeScript `^5`
-- **Styling:** Tailwind CSS `4.3.3`, `@tailwindcss/turbopack` `4.3.3`, `@tailwindcss/typography`/PostCSS plugins via Next
-- **UI:** `lucide-react` `^1.94.0`, `framer-motion` `^15.0.3`
-- **Dev tooling:** `eslint` `^10`, `eslint-config-next` `16.5.3`, `babel-plugin-react-compiler` `1.0.0`, `@types/node`, `@types/react`, `@types/react-dom`
+## Key features
+
+- **Public marketplace:** home page with hero, live featured listings, popular categories, how-it-works, testimonials, CTA, and Framer Motion animations; browse listings with backend-driven search, filters (category, price, condition, location, featured), sorting, and pagination; listing details with seller info and image gallery.
+- **Authentication & RBAC:** real JWT login/registration against the backend; password rules (min 6 chars, upper + lower), Buy/Sell registration intent, persistent sessions across reloads, server-verified `/auth/me` role refresh, and guarded buyer/seller/admin dashboards.
+- **Buyer dashboard:** overview metrics, order history & details, "Mark as Delivered" after shipping, reviews for delivered orders, wishlist, notifications, profile settings, Become a Seller application, payment history, and SSLCommerz/Stripe checkout.
+- **Seller dashboard:** approved-seller-only access, listing CRUD, sales & purchases, shipping actions, business profile, earnings charts, and payment history.
+- **Admin dashboard:** MongoDB-aggregation analytics with monthly listing/order trends, user details + promote-to-seller + ban/unban, seller application review + suspend + listings/sales drill-down, listing approve/reject/feature/remove/sort, category CRUD with image & isActive and attached-listing delete guard, order filters + refund handling, transaction ledger with buyer/seller, review moderation, and payment history.
+- **Payments:** SSLCommerz hosted checkout with server-side IPN/`val_id` verification, plus Stripe.js card confirmation when a publishable key is configured. Every transaction is stored on the backend with unique transaction ID and verified status; duplicate/paid orders are blocked.
+- **AI shopping assistant (mandatory):** Bechedaw Assistant on listing details, powered by Google Gemini through `POST /api/v1/ai/ask`. Answers are grounded in real backend catalog context; errors display gracefully.
+- **UX:** responsive navbar (mobile hamburger), footer with X logo and UI-only newsletter, skeleton loaders, empty states, toast notifications, confirmation dialogs, custom 404 and unauthorized pages.
+
+---
+
+## Test credentials (demo accounts)
+
+Seeded by the backend (`npm run seed:demo` in `bechedaw-server`). All three demo passwords use `DEMO_ADMIN_PASSWORD` (default `Demo123` in local demo setup).
+
+| Role | Email | Password | Access |
+| --- | --- | --- | --- |
+| Admin | `admin@bechedaw.demo` | `Demo123` | `/dashboard/admin` — full moderation & analytics |
+| User (Buyer) | `buyer@bechedaw.demo` | `Demo123` | `/dashboard/user` — browse, buy, review |
+| Seller (Approved) | `seller@bechedaw.demo` | `Demo123` | `/dashboard/seller` — listings & sales |
+
+Demo sign-in buttons on `/login` are **server-brokered** through `/api/demo`: the Next.js route calls the backend login with server-side environment variables (`DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD = Demo123`) and never ships admin credentials in the browser bundle. Buttons appear only when the configured password matches the backend seed. You can also register a new Buyer or Seller account at `/register`; seller accounts start as `sellerStatus: "pending"` until an admin approves them. Admin self-registration is disabled by the API.
+
+---
+
+## npm packages used
+
+| Package | Version | Purpose |
+| --- | --- | --- |
+| `next` | `16.5.3` | App Router framework |
+| `react` / `react-dom` | `19.3.1` | UI runtime |
+| `typescript` | `^5` | Type safety |
+| `tailwindcss` / `@tailwindcss/turbopack` | `4.3.3` | Styling |
+| `framer-motion` | `^15.0.3` | Animations |
+| `lucide-react` | `^1.94.0` | Icon set |
+| `@stripe/stripe-js` | `^8.x` | Stripe.js card confirmation (optional gateway) |
+| `eslint` / `eslint-config-next` | `^10` / `16.5.3` | Linting |
+| `babel-plugin-react-compiler` | `1.0.0` | React compiler |
+| `@types/node`, `@types/react`, `@types/react-dom` | dev types | TypeScript definitions |
+
+See `package.json` / `package-lock.json` for exact resolved versions.
+
+---
 
 ## Getting started
 
-1. Start the backend API on port `5000` (`D:\Bechedaw\bechedaw-server`, `npm run dev`). The API health check is `http://localhost:5000/health`, and OpenAPI docs are at `http://localhost:5000/api/v1/docs` and `/api/v1/openapi.json`.
-2. Create `.env.local` in this repo (gitignored) with:
+1. Start the backend API (`bechedaw-server`, `npm run dev` on port `5000`) with MongoDB running. Health check: `http://localhost:5000/health`; OpenAPI docs: `http://localhost:5000/api/v1/docs`.
+2. Create `.env.local` in this repo (gitignored):
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5000
+# Server-only demo handoff (must match backend DEMO_ADMIN_EMAIL / DEMO_ADMIN_PASSWORD)
+DEMO_ADMIN_EMAIL=admin@bechedaw.demo
+DEMO_ADMIN_PASSWORD=Demo123
 ```
 
-`NEXT_PUBLIC_API_URL` is the **base origin**; the client appends `/api/v1/...` automatically. A template is committed as `.env.example`. Never commit `.env*` files containing secrets.
+A safe template is committed as `.env.example`. **Never commit `.env.local` or any secrets.**
 
 3. Install and run:
 
@@ -43,88 +80,61 @@ npm run dev
 Open http://localhost:3000.
 
 ### Scripts
-- `npm run dev` — start dev server
-- `npm run build` — production build (does not require the backend to be running at build time)
-- `npm run start` — start production server
-- `npm run lint` — run ESLint
 
-## Test credentials (demo accounts)
+- `npm run dev` — development server
+- `npm run build` — production build (works without the backend running)
+- `npm run start` — production server
+- `npm run lint` — ESLint
 
-For evaluation, use the seeded demo **buyer** and **seller** accounts (credentials are shared separately with the evaluator; admin credentials are not published in the client UI/repo).
+---
 
-| Role | Access | Notes |
+## Environment variables
+
+| Variable | Scope | Description |
 | --- | --- | --- |
-| Buyer | Demo buyer account | `role: user` |
-| Seller | Demo seller account | `role: seller`, `sellerStatus: approved` |
-| Admin | Private | Admin access is restricted and credentials are not exposed publicly |
+| `NEXT_PUBLIC_API_URL` | Client (public) | Base origin of the Express API, no trailing slash |
+| `DEMO_ADMIN_EMAIL` | Server route only | Demo admin email used by `/api/demo` |
+| `DEMO_ADMIN_PASSWORD` | Server route only | Must match backend `DEMO_ADMIN_PASSWORD`; enables demo buttons only on exact match |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Client (public, optional) | Enables the Stripe card form; SSLCommerz works without it |
 
-Sign in at `/login`. You can also create a new account at `/register` with `intent: "buy"` or `intent: "sell"`; seller registrations start with `sellerStatus: "pending"` until an admin approves them. Admin registration is disabled by the API. The login screen includes one-click sign-in for buyer and seller demo accounts only.
+Payment secrets (`SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASS`, `SSLCOMMERZ_MODE`, `STRIPE_SECRET_KEY`) and `GEMINI_API_KEY` live **only** in the backend environment.
 
-## API integration
+### SSLCommerz setup
 
-- Base URL: `process.env.NEXT_PUBLIC_API_URL` (default `http://localhost:5000`).
-- Response envelope: `{ success, message, data }`; errors throw `ApiError` with the API message.
-- Auth: JWT returned by `/api/v1/auth/login` and `/api/v1/auth/register`, sent as `Authorization: Bearer <token>`. Roles are always re-verified against `GET /api/v1/auth/me` before entering protected dashboards.
-- UI role mapping: backend `user` → `buyer`, approved `seller` → `seller`, `admin` → `admin`. A `seller` with `sellerStatus !== "approved"` is treated as a buyer until approved, mirroring backend `requireApprovedSeller`.
-- Data layer:
-  - `src/lib/api.ts` — `apiFetch`, `ApiError`, `queryString`, Bearer token storage
-  - `src/lib/auth.ts` — `login`, `register`, `fetchMe`, `ensureVerifiedSession`, `getSession`, `clearSession`
-  - `src/lib/adapters.ts` — raw API payloads → UI view models (`Listing`, `Order`, `Review`, etc.)
-  - `src/lib/api-loaders.ts` — typed loaders for `/listings`, `/categories`, `/orders/*`, `/reviews/*`, `/users`, `/seller-applications`, `/analytics/*`, `/ai/ask`
-  - `src/lib/use-api-resource.ts` — client-side fetching with abort handling and reload
-  - `src/lib/format.ts` — BDT currency, dates, placeholder imagery
+In `bechedaw-server/.env`, set `SSLCOMMERZ_MODE=sandbox` (or `live`) to match where the Store ID/Password were issued, then set `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASS` from the same merchant panel. Set `BETTER_AUTH_URL` to the public HTTPS origin of the backend so IPN callbacks can reach it. "Store Password credential mismatch" means the credentials do not match the selected gateway host, are inactive, or contain stray whitespace/quotes.
 
-All data-driven pages fetch client-side so `next build` succeeds without a live backend.
+---
 
 ## Route map
 
-### Public (`src/app/(public)/`)
+### Public
 | Route | Description |
 | --- | --- |
-| `/` | Home / marketplace hero, live categories and featured listings |
+| `/` | Home / hero, live categories and featured listings |
 | `/categories` | Categories explorer with live listing counts |
 | `/listings` | Browse, search, filter, sort, paginate |
-| `/listings/[id]` | Listing details, wishlist, order placement, chat, AI assistant |
-| `/about` | About Bechedaw |
-| `/contact` | Contact & support |
-| `/login` | Email + password sign-in (demo account quick-fill) |
-| `/register` | Buyer/seller registration |
+| `/listings/[id]` | Listing details, wishlist, Buy Now checkout, chat, AI assistant |
+| `/about`, `/contact`, `/terms`, `/privacy` | Informational pages |
+| `/login`, `/register` | Sign-in (3 demo buttons) and Buy/Sell registration |
 | `/become-seller` | Seller application with live status |
-| `/forgot-password` | Password reset placeholder |
+| `/payment/success`, `/payment/fail`, `/payment/cancel` | Gateway return pages with server-verified status |
 
-### Buyer dashboard
-| Route | Description |
-| --- | --- |
-| `/buyer/dashboard` | Guarded canonical buyer overview |
-| `/dashboard/user` | Overview, stats, recent orders, recommendations |
-| `/dashboard/user/orders` | Order history with filters |
-| `/dashboard/user/reviews` | Reviews given + write a review for delivered orders |
+### Buyer dashboard (`/dashboard/user`)
+Overview, orders & order details (`/orders/[id]`), reviews, wishlist, notifications, profile, become-seller, payment history.
 
-### Seller dashboard
-| Route | Description |
-| --- | --- |
-| `/seller/dashboard` | Guarded canonical seller overview |
-| `/dashboard/seller` | Overview, earnings, views, rating |
-| `/dashboard/seller/listings` | Listing manager (create/view/delete) |
-| `/dashboard/seller/listings/create` | Create listing form |
+### Seller dashboard (`/dashboard/seller`)
+Overview, listings & create/edit, sales, purchases, profile, payment history.
 
-### Admin dashboard (`src/app/dashboard/admin/`)
-| Route | Description |
-| --- | --- |
-| `/dashboard/admin` | Aggregated analytics overview |
-| `/dashboard/admin/users` | User management (ban/unban) |
-| `/dashboard/admin/sellers` | Seller applications moderation |
-| `/dashboard/admin/listings` | Pending listing moderation queue |
-| `/admin` | Alias that redirects into the guarded admin area |
+### Admin dashboard (`/dashboard/admin`)
+Overview, users, sellers, listings, categories, orders, transactions, reviews.
 
-Dashboard role guards (`src/components/dashboard/role-gate.tsx`) are client-side UX checks backed by the server-verified `/auth/me` role; real authorization is enforced on every protected API route by the backend.
+Dashboard role guards (`src/components/dashboard/role-gate.tsx`) provide client-side UX checks backed by the server-verified `/auth/me` role; real authorization is enforced on every protected backend API route.
 
-## Known backend issue
-
-`POST /api/v1/ai/ask` currently returns HTTP 500 because the backend requests the retired Gemini model `gemini-1.5-flash`. The client displays the API error message; updating the model in the backend (`src/modules/ai/ai.controller.ts`) restores live AI answers.
+---
 
 ## Deployment notes
 
 - Set `NEXT_PUBLIC_API_URL` to the public HTTPS origin of the deployed backend (no trailing slash).
-- Backend CORS must allow the deployed frontend origin.
-- Do not put API secrets or Gemini/payment keys in the client; those remain in backend environment variables.
+- On the backend, set `CLIENT_URL` to the deployed frontend origin (CORS + trusted origin), `BETTER_AUTH_URL` to the public backend origin (SSLCommerz IPN), and `SSLCOMMERZ_MODE` to match the merchant credentials.
+- Keep all secret keys in backend environment variables; only `NEXT_PUBLIC_*` values belong in the client build.
+- Refreshing any private route preserves the session because the token is read from browser storage and the role is re-verified against `/auth/me`.
