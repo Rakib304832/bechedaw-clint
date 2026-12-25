@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -105,12 +105,12 @@ export function LoginForm() {
         {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
         <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60">
-          <LogIn className="h-4 w-4" /> {busy ? "Signing in…" : "Sign in"}
+          <LogIn className="h-4 w-4" /> {busy ? "Signing inâ€¦" : "Sign in"}
         </button>
       </form>
 
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts (click to sign in)</p>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts (click to auto-fill & sign in)</p>
         <div className="grid grid-cols-2 gap-2">
           {DEMO_ACCOUNTS.map((account) => {
             const style = demoStyles[account.role];
@@ -129,7 +129,7 @@ export function LoginForm() {
           })}
         </div>
         <p className="mt-3 text-center text-[11px] text-slate-500">
-          Buyer and seller demo accounts are available for testing.
+          Buyer and seller demo accounts are available for testing (password: Demo123).
         </p>
       </div>
 
@@ -139,3 +139,5 @@ export function LoginForm() {
     </div>
   );
 }
+
+

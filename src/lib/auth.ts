@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Real JWT authentication against `POST /api/v1/auth/login`,
  * `POST /api/v1/auth/register` and `GET /api/v1/auth/me`.
  *
@@ -50,13 +50,13 @@ export const DEMO_ACCOUNTS = [
     role: "buyer" as AppRole,
     label: "Buyer",
     email: "buyer@bechedaw.demo",
-    password: "demo123",
+    password: "Demo123",
   },
   {
     role: "seller" as AppRole,
     label: "Seller",
     email: "seller@bechedaw.demo",
-    password: "demo123",
+    password: "Demo123",
   },
 ];
 
@@ -242,3 +242,4 @@ export async function register(input: RegisterInput): Promise<AuthSession> {
   saveSession(session);
   return session;
 }
+
