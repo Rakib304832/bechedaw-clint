@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CreditCard, ReceiptText, ShieldCheck, Truck, PackageCheck, XCircle } from "lucide-react";
@@ -21,37 +21,58 @@ export default function BuyerOrderDetailsPage() {
   const order = resource.data;
   const [paying, setPaying] = useState<"sslcommerz" | "stripe" | "">("");
   const [error, setError] = useState("");
+  const [paymentHint, setPaymentHint] = useState("");
+  const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+  const cardElementRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { void sp; }, [sp]);
 
   const canPay = !!order && order.paymentStatus !== "paid" && order.paymentStatus !== "refunded" && order.status !== "cancelled" && order.status !== "refunded";
 
   const paySSL = async () => {
-    if (!order) return;
-    setPaying("sslcommerz"); setError("");
+    if (!order || paying) return;
+    setPaying("sslcommerz"); setError(""); setPaymentHint("");
     try {
       const data = await apiFetch<{ gatewayUrl?: string }>(`/api/v1/payments/sslcommerz/initiate`, { method: "POST", body: { orderId: order.id } });
       if (!data.gatewayUrl) throw new Error("Payment gateway URL was not returned.");
       window.location.href = data.gatewayUrl;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unable to start SSLCommerz payment.";
-      setError(msg); toast.error(msg); setPaying("");
+      setError(msg);
+      setPaymentHint(
+        msg.toLowerCase().includes("credential") || msg.toLowerCase().includes("not configured")
+          ? "This is a gateway configuration issue on the server, not your card. The administrator needs valid SSLCommerz credentials."
+          : "No charge was made. You can try again or choose another payment method."
+      );
+      toast.error(msg);
+      setPaying("");
+      resource.reload();
     }
   };
 
   const payStripe = async () => {
-    if (!order) return;
-    const pk = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-    if (!pk) { const msg = "Stripe publishable key is not configured on the client (NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY). Use SSLCommerz or add the key."; setError(msg); toast.error(msg); return; }
-    setPaying("stripe"); setError("");
+    if (!order || paying || !stripeKey) return;
+    const { loadStripe } = await import("@stripe/stripe-js");
+    const stripe = await loadStripe(stripeKey);
+    if (!stripe) { setError("Unable to load Stripe.js."); return; }
+    const holder = cardElementRef.current;
+    if (!holder) { setError("Stripe card form is unavailable."); return; }
+    const elements = stripe.elements();
+    const card = elements.create("card");
+    card.mount(holder);
+    setPaying("stripe"); setError(""); setPaymentHint("");
     try {
       const data = await apiFetch<{ clientSecret?: string }>(`/api/v1/payments/stripe/initiate`, { method: "POST", body: { orderId: order.id } });
       if (!data.clientSecret) throw new Error("Stripe client secret was not returned.");
-      setError("Stripe PaymentIntent was created on the server, but this build does not include Stripe.js confirmation UI. Use SSLCommerz for now, or add Stripe.js confirmation.");
-      toast.info("Stripe intent created. Use SSLCommerz or add Stripe.js confirmation.");
+      const result = await stripe.confirmCardPayment(data.clientSecret, { payment_method: { card } });
+      if (result.error) throw new Error(result.error.message || "Card payment failed.");
+      toast.success("Payment confirmed.");
+      card.destroy();
+      resource.reload();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unable to start Stripe payment.";
       setError(msg); toast.error(msg);
+      card.destroy();
     } finally { setPaying(""); }
   };
 
@@ -123,12 +144,23 @@ export default function BuyerOrderDetailsPage() {
                 <div className="flex justify-between"><span className="text-slate-500">Amount</span><span className="font-semibold text-slate-900">{formatBDT(order.amount)}</span></div>
                 <div className="mt-2 flex justify-between"><span className="text-slate-500">Payment status</span><StatusBadge status={order.paymentStatus} /></div>
               </div>
-              {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+              {error && (
+                <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  <p>{error}</p>
+                  {paymentHint && <p className="mt-1 text-xs text-rose-600">{paymentHint}</p>}
+                  <button onClick={() => void paySSL()} disabled={!!paying} className="mt-2 text-xs font-semibold text-rose-800 underline hover:text-rose-900 disabled:opacity-50">Retry SSLCommerz</button>
+                </div>
+              )}
               {canPay ? (
                 <div className="mt-4 space-y-3">
                   <button onClick={() => void paySSL()} disabled={!!paying} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"><CreditCard className="h-4 w-4" /> {paying === "sslcommerz" ? "Redirecting..." : "Pay with SSLCommerz"}</button>
-                  <button onClick={() => void payStripe()} disabled={!!paying} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"><CreditCard className="h-4 w-4" /> {paying === "stripe" ? "Starting..." : "Pay with Stripe"}</button>
-                  <p className="text-[11px] leading-5 text-slate-500">SSLCommerz redirects to a secure hosted gateway. Stripe requires <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code> on the client.</p>
+                  {stripeKey && (
+                    <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+                      <div ref={cardElementRef} className="rounded-lg border border-slate-200 bg-white px-3 py-2" />
+                      <button onClick={() => void payStripe()} disabled={!!paying} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"><CreditCard className="h-4 w-4" /> {paying === "stripe" ? "Processing..." : "Pay with Stripe"}</button>
+                    </div>
+                  )}
+                  <p className="text-[11px] leading-5 text-slate-500">SSLCommerz redirects to a secure hosted gateway and verifies payment on the server. {!stripeKey && "Stripe is available when NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is configured."}</p>
                 </div>
               ) : (
                 <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{order.paymentStatus === "paid" ? "This order is paid." : "Payment is not available for this order status."}</div>
