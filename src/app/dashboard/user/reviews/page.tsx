@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { Star, MessageSquare, Plus, X, CheckCircle2, TrendingUp } from "lucide-react";
@@ -11,7 +11,7 @@ import { useApiResource } from "@/lib/use-api-resource";
 
 export default function UserReviewsPage() {
   const reviewsResource = useApiResource((signal) => loadMyReviews(signal), []);
-  const ordersResource = useApiResource((signal) => loadMyOrders(signal), []);
+  const ordersResource = useApiResource((signal) => loadMyOrders({}, signal), []);
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(5);
   const [orderId, setOrderId] = useState("");
@@ -22,7 +22,7 @@ export default function UserReviewsPage() {
 
   const reviews = useMemo(() => reviewsResource.data || [], [reviewsResource.data]);
   const eligibleOrders = useMemo(
-    () => (ordersResource.data || []).filter((o) => o.status === "delivered"),
+    () => (ordersResource.data?.items || []).filter((o) => o.status === "delivered"),
     [ordersResource.data]
   );
 
@@ -107,7 +107,7 @@ export default function UserReviewsPage() {
         </div>
       )}
 
-      {reviewsResource.loading && <div className="mt-8"><LoadingState label="Loading your reviews…" /></div>}
+      {reviewsResource.loading && <div className="mt-8"><LoadingState label="Loading your reviewsâ€¦" /></div>}
       {reviewsResource.error && (
         <div className="mt-8"><ErrorState message={reviewsResource.error} onRetry={reviewsResource.reload} /></div>
       )}
@@ -126,7 +126,7 @@ export default function UserReviewsPage() {
               <div>
                 <p className="font-semibold text-slate-900">{review.listingTitle}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {review.orderId} · {formatDate(review.date)}
+                  {review.orderId} Â· {formatDate(review.date)}
                 </p>
               </div>
               <Stars rating={review.rating} />
@@ -181,7 +181,7 @@ export default function UserReviewsPage() {
                 >
                   <option value="">Select a delivered order</option>
                   {eligibleOrders.map((o) => (
-                    <option key={o.id} value={o.id}>{o.listingTitle} · {o.id}</option>
+                    <option key={o.id} value={o.id}>{o.listingTitle} Â· {o.id}</option>
                   ))}
                 </select>
                 {eligibleOrders.length === 0 && (
@@ -205,7 +205,7 @@ export default function UserReviewsPage() {
                   Cancel
                 </button>
                 <button type="submit" disabled={busy || eligibleOrders.length === 0} className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
-                  <MessageSquare className="h-4 w-4" /> {busy ? "Submitting…" : "Submit review"}
+                  <MessageSquare className="h-4 w-4" /> {busy ? "Submittingâ€¦" : "Submit review"}
                 </button>
               </div>
             </form>
@@ -215,3 +215,4 @@ export default function UserReviewsPage() {
     </div>
   );
 }
+

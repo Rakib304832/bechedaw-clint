@@ -44,6 +44,7 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+// Public demo sign-in shortcuts (non-admin only). Admin credentials are intentionally not exposed in the UI.
 export const DEMO_ACCOUNTS = [
   {
     role: "buyer" as AppRole,
@@ -55,12 +56,6 @@ export const DEMO_ACCOUNTS = [
     role: "seller" as AppRole,
     label: "Seller",
     email: "seller@bechedaw.demo",
-    password: "demo123",
-  },
-  {
-    role: "admin" as AppRole,
-    label: "Admin",
-    email: "admin@bechedaw.demo",
     password: "demo123",
   },
 ];
@@ -157,9 +152,9 @@ export function clearSession(): void {
 }
 
 export function dashboardHrefForRole(role: AppRole): string {
-  if (role === "admin") return "/admin";
-  if (role === "seller") return "/seller/dashboard";
-  return "/buyer/dashboard";
+  if (role === "admin") return "/dashboard/admin";
+  if (role === "seller") return "/dashboard/seller";
+  return "/dashboard/user";
 }
 
 /** Fetch the authenticated user from the backend using the stored JWT. */

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { Search, Users, ShieldCheck, Store, User, Ban, CheckCircle2 } from "lucide-react";
@@ -28,12 +28,12 @@ export default function AdminUsersPage() {
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
-  const resource = useApiResource((signal) => loadAdminUsers(signal), []);
-  const users = useMemo(() => resource.data || [], [resource.data]);
+  const resource = useApiResource((signal) => loadAdminUsers({}, signal), []);
+  const users = useMemo(() => (resource.data?.items || []) as AdminUser[], [resource.data]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return users.filter(
+    return (users as AdminUser[]).filter(
       (u) =>
         (active === "All" || u.role === active) &&
         (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
@@ -110,7 +110,7 @@ export default function AdminUsersPage() {
       </div>
 
       {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
-      {resource.loading && <div className="mt-6"><LoadingState label="Loading users…" /></div>}
+      {resource.loading && <div className="mt-6"><LoadingState label="Loading usersâ€¦" /></div>}
       {resource.error && <div className="mt-6"><ErrorState message={resource.error} onRetry={resource.reload} /></div>}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -189,3 +189,7 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
+
+
+

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Mail, Lock, Eye, EyeOff, LogIn, Store, Shield, ArrowRight,
+  Mail, Lock, Eye, EyeOff, LogIn, Store, ArrowRight,
 } from "lucide-react";
 import {
   dashboardHrefForRole,
@@ -15,7 +15,7 @@ import {
 } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 
-const demoStyles: Record<AppRole, { icon: typeof Mail; cls: string }> = {
+const demoStyles: Partial<Record<AppRole, { icon: typeof Mail; cls: string }>> = {
   buyer: {
     icon: Mail,
     cls: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
@@ -23,10 +23,6 @@ const demoStyles: Record<AppRole, { icon: typeof Mail; cls: string }> = {
   seller: {
     icon: Store,
     cls: "bg-cyan-50 text-cyan-700 border-cyan-200 hover:bg-cyan-100",
-  },
-  admin: {
-    icon: Shield,
-    cls: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100",
   },
 };
 
@@ -114,17 +110,18 @@ export function LoginForm() {
       </form>
 
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">API demo accounts (click to sign in)</p>
-        <div className="grid grid-cols-3 gap-2">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts (click to sign in)</p>
+        <div className="grid grid-cols-2 gap-2">
           {DEMO_ACCOUNTS.map((account) => {
-            const Icon = demoStyles[account.role].icon;
+            const style = demoStyles[account.role];
+            const Icon = style?.icon ?? Mail;
             return (
               <button
                 key={account.role}
                 type="button"
                 disabled={busy}
                 onClick={() => void signIn(account.email, account.password)}
-                className={`flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-semibold transition disabled:opacity-60 ${demoStyles[account.role].cls}`}
+                className={`flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-semibold transition disabled:opacity-60 ${style?.cls ?? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"}`}
               >
                 <Icon className="h-4 w-4" /> {account.label}
               </button>
@@ -132,7 +129,7 @@ export function LoginForm() {
           })}
         </div>
         <p className="mt-3 text-center text-[11px] text-slate-500">
-          Seeded backend accounts · password <code className="rounded bg-white px-1 py-0.5">demo123</code>
+          Buyer and seller demo accounts are available for testing.
         </p>
       </div>
 

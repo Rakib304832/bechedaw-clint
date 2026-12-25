@@ -3,11 +3,13 @@
 import { categoryImage, listingImage } from "./format";
 import type {
   AdminUser,
+  AppNotification,
   Category,
   Condition,
   Listing,
   ListingStatus,
   Order,
+  Payment,
   Review,
   SellerApplication,
 } from "./types";
@@ -29,6 +31,7 @@ export type RawId = string | RawRef | null | undefined;
 export interface RawCategory {
   _id: string;
   name: string;
+  slug?: string;
   description?: string;
   isActive?: boolean;
   listingCount?: number;
@@ -60,7 +63,14 @@ export interface RawOrder {
   status?: string;
   paymentStatus?: string;
   createdAt?: string;
-  shippingAddress?: { city?: string };
+  shippingAddress?: {
+    fullName?: string;
+    phone?: string;
+    addressLine?: string;
+    city?: string;
+    postalCode?: string;
+    country?: string;
+  };
 }
 
 export interface RawReview {
@@ -79,6 +89,7 @@ export interface RawSellerApplication {
   userId?: RawRef;
   businessName?: string;
   businessDescription?: string;
+  nidOrDocument?: string;
   status?: string;
   createdAt?: string;
 }
@@ -89,6 +100,13 @@ export interface RawUser {
   email?: string;
   role?: "user" | "seller" | "admin";
   isBanned?: boolean;
+  emailVerified?: boolean;
+  phone?: string;
+  address?: string;
+  image?: string;
+  businessName?: string;
+  businessDescription?: string;
+  sellerStatus?: "pending" | "approved" | "rejected";
   createdAt?: string;
   totalOrders?: number;
 }
@@ -128,6 +146,7 @@ export function adaptCategory(raw: RawCategory): Category {
   return {
     id: raw._id,
     name: raw.name,
+    slug: raw.slug || raw.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
     description: raw.description || "",
     image: categoryImage(raw.name),
     count: raw.listingCount ?? 0,
@@ -160,40 +179,51 @@ export function adaptListing(raw: RawListing): Listing {
 
 export function adaptOrder(raw: RawOrder): Order {
   const listing = raw.listingId && typeof raw.listingId === "object" ? raw.listingId : null;
-  const payment = (raw.paymentStatus || "pending").toLowerCase();
+  const payment = (raw.paymentStatus || "pending").toLowerCase() as Order["paymentStatus"];
   return {
     id: raw._id,
+    listingId: refId(raw.listingId),
     listingTitle: listing?.title || "Marketplace item",
     listingImage: listingImage(listing?.images, ""),
     amount: raw.amount || listing?.price || 0,
     status: (raw.status || "pending") as Order["status"],
-    paymentStatus:
-      payment === "paid" || payment === "refunded" ? payment : "pending",
+    paymentStatus: ["paid", "pending", "failed", "refunded", "unpaid"].includes(payment) ? payment : "pending",
     date: raw.createdAt || "",
     sellerName: refName(raw.sellerId, "Bechedaw Seller"),
     buyerName: refName(raw.buyerId, "Buyer"),
+    buyerEmail: typeof raw.buyerId === "object" ? raw.buyerId?.email : undefined,
+    sellerId: refId(raw.sellerId),
+    buyerId: refId(raw.buyerId),
+    shippingAddress: raw.shippingAddress,
   };
 }
 
 export function adaptReview(raw: RawReview): Review {
+  const reviewer = refName(raw.reviewerId, "Buyer");
   return {
     id: raw._id,
     orderId: refId(raw.orderId),
+    listingId: refId(raw.listingId),
     listingTitle: refName(raw.listingId, "Marketplace purchase"),
-    reviewerName: refName(raw.reviewerId, "Buyer"),
+    reviewerName: reviewer,
+    buyerName: reviewer,
+    sellerName: refName(raw.sellerId, "Seller"),
     rating: raw.rating,
     comment: raw.comment || "",
     date: raw.createdAt || "",
+    createdAt: raw.createdAt || "",
   };
 }
 
 export function adaptSellerApplication(raw: RawSellerApplication): SellerApplication {
   return {
     id: raw._id,
+    userId: refId(raw.userId),
     userName: refName(raw.userId, "Applicant"),
     email: typeof raw.userId === "object" ? raw.userId?.email || "" : "",
     businessName: raw.businessName || "Unnamed business",
     businessDescription: raw.businessDescription || "",
+    nidOrDocument: raw.nidOrDocument || "",
     status: (raw.status || "pending") as SellerApplication["status"],
     submittedAt: raw.createdAt || "",
   };
@@ -205,8 +235,74 @@ export function adaptAdminUser(raw: RawUser): AdminUser {
     name: raw.name || "Unnamed user",
     email: raw.email || "",
     role: raw.role || "user",
+    sellerStatus: raw.sellerStatus,
+    emailVerified: raw.emailVerified,
+    phone: raw.phone,
+    address: raw.address,
+    image: raw.image,
+    businessName: raw.businessName,
+    businessDescription: raw.businessDescription,
     status: raw.isBanned ? "suspended" : "active",
     joinedAt: raw.createdAt || "",
     orders: raw.totalOrders ?? 0,
+  };
+}
+
+export interface RawPayment {
+  _id: string;
+  orderId?: string | RawRef;
+  transactionId?: string;
+  amount: number;
+  currency?: string;
+  method?: string;
+  provider?: string;
+  status?: string;
+  createdAt?: string;
+  paidAt?: string;
+}
+
+export function adaptPayment(raw: RawPayment): Payment {
+  const method = (raw.method || raw.provider || "stripe") as Payment["method"];
+  return {
+    id: raw._id,
+    orderId: refId(raw.orderId),
+    transactionId: raw.transactionId || "",
+    amount: raw.amount || 0,
+    currency: raw.currency || "BDT",
+    method,
+    provider: raw.provider || raw.method || "stripe",
+    status: (raw.status as Payment["status"]) || "pending",
+    createdAt: raw.createdAt || "",
+    paidAt: raw.paidAt,
+  };
+}
+
+export interface RawNotification {
+  _id: string;
+  title?: string;
+  message?: string;
+  body?: string;
+  type?: string;
+  isRead?: boolean;
+  entityId?: string;
+  createdAt?: string;
+}
+
+export function adaptNotification(raw: RawNotification): AppNotification {
+  const type = raw.type || "system";
+  const entityId = raw.entityId;
+  let href: string | undefined;
+  if (type === "order" && entityId) href = `/dashboard/user/orders/${entityId}`;
+  if (type === "listing" && entityId) href = `/listings/${entityId}`;
+  if (type === "review") href = "/dashboard/user/reviews";
+  return {
+    id: raw._id,
+    title: raw.title || "Notification",
+    body: raw.message || raw.body || "",
+    type,
+    isRead: !!raw.isRead,
+    entityId,
+    createdAt: raw.createdAt || "",
+    href,
   };
 }

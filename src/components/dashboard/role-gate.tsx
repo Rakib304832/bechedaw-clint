@@ -43,15 +43,17 @@ export function RoleGate({
 
   useEffect(() => {
     if (hydrated && !verifying) {
-      if (!allowed) {
-        router.replace(session ? dashboardHrefForRole(session.role) : "/login");
+      if (!session) {
+        router.replace("/login");
+      } else if (!allowed) {
+        router.replace("/unauthorized");
       } else if (
         allow.includes("seller") &&
-        session?.role === "seller" &&
+        session.role === "seller" &&
         session.sellerStatus !== "approved"
       ) {
         // A pending seller cannot use seller tools yet.
-        router.replace("/buyer/dashboard");
+        router.replace("/dashboard/user/become-seller");
       }
     }
   }, [hydrated, verifying, allowed, session, allow, router]);
@@ -64,11 +66,11 @@ export function RoleGate({
         </span>
         <div>
           <p className="text-lg font-semibold text-slate-900">
-            {!hydrated || verifying ? "Verifying your session…" : "Checking access…"}
+            {!hydrated || verifying ? "Verifying your session..." : "Checking access..."}
           </p>
           <p className="mt-1 text-sm text-slate-600">
             {session && !allowed
-              ? "You don't have access to this area. Redirecting…"
+              ? "You don't have access to this area. Redirecting..."
               : "Confirming your account with the Bechedaw API."}
           </p>
         </div>

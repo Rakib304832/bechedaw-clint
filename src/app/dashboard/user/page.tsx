@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import {
@@ -35,7 +35,7 @@ export default function UserDashboardPage() {
   );
 
   const overview = overviewResource.data;
-  const recentOrders = (ordersResource.data || []).slice(0, 3);
+  const recentOrders = (ordersResource.data?.items || []).slice(0, 3);
   const recommended = (listingsResource.data?.items || []).slice(0, 4);
 
   if (overviewResource.loading) return <LoadingState />;
@@ -83,7 +83,7 @@ export default function UserDashboardPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900">{order.listingTitle}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {order.id} · {formatDate(order.date)} · {order.sellerName}
+                      {order.id} Â· {formatDate(order.date)} Â· {order.sellerName}
                     </p>
                   </div>
                   <div className="hidden sm:block">
@@ -160,3 +160,4 @@ export default function UserDashboardPage() {
     </div>
   );
 }
+

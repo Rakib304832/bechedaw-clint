@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import {
@@ -23,8 +23,8 @@ export default function SellerDashboardPage() {
   const overviewResource = useApiResource((signal) => loadSellerOverview(signal), []);
   const listingsResource = useApiResource((signal) => loadMyListings(signal), []);
   const overview = overviewResource.data;
-  const myListings = (listingsResource.data || []).slice(0, 4);
-  const totalViews = (listingsResource.data || []).reduce((sum, l) => sum + l.views, 0);
+  const myListings = (listingsResource.data?.items || []).slice(0, 4);
+  const totalViews = (listingsResource.data?.items || []).reduce((sum, l) => sum + l.views, 0);
 
   if (overviewResource.loading) return <LoadingState />;
   if (overviewResource.error) {
@@ -95,7 +95,7 @@ export default function SellerDashboardPage() {
           </Link>
         </div>
         <div className="divide-y divide-slate-100">
-          {listingsResource.loading && <div className="p-5"><LoadingState label="Loading your listings…" /></div>}
+          {listingsResource.loading && <div className="p-5"><LoadingState label="Loading your listingsâ€¦" /></div>}
           {listingsResource.error && <div className="p-5"><ErrorState message={listingsResource.error} onRetry={listingsResource.reload} /></div>}
           {!listingsResource.loading && !listingsResource.error && myListings.length === 0 && (
             <p className="px-5 py-8 text-center text-sm text-slate-500">You haven&apos;t created any listings yet.</p>
@@ -108,7 +108,7 @@ export default function SellerDashboardPage() {
                 <Link href={`/listings/${listing.id}`} className="truncate text-sm font-semibold text-slate-900 hover:text-emerald-700">
                   {listing.title}
                 </Link>
-                <p className="mt-1 text-xs text-slate-500">{listing.category} · {listing.condition} · {listing.views} views</p>
+                <p className="mt-1 text-xs text-slate-500">{listing.category} Â· {listing.condition} Â· {listing.views} views</p>
               </div>
               <div className="hidden sm:block"><StatusBadge status={listing.status} /></div>
               <p className="w-24 flex-none text-right text-sm font-semibold text-slate-900">{formatBDT(listing.price)}</p>
@@ -119,3 +119,4 @@ export default function SellerDashboardPage() {
     </div>
   );
 }
+

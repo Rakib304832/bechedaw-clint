@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, X, ShoppingBag, Search, ChevronDown, LayoutDashboard, LogOut, User, Store, Package } from "lucide-react";
+import { Menu, X, ShoppingBag, Search, ChevronDown, LayoutDashboard, LogOut, User, Store, Package, Bell } from "lucide-react";
 import { clearSession, dashboardHrefForRole } from "@/lib/auth";
 import { useAuthSession, useSessionVerification } from "@/lib/use-auth-session";
+import { NotificationBell } from "@/components/ui/notification-bell";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -63,6 +64,7 @@ export function Navbar() {
           >
             <Search className="h-5 w-5" />
           </Link>
+          <NotificationBell />
 
           {!session ? (
             <>
@@ -91,7 +93,10 @@ export function Navbar() {
                   <Link href={dashboardHref} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
                     <LayoutDashboard className="h-4 w-4" /> Dashboard
                   </Link>
-                  {session.role === "buyer" && (
+                  <Link href={session.role === "admin" ? "/dashboard/admin" : session.role === "seller" ? "/dashboard/seller/profile" : "/dashboard/user/profile"} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
+                    <User className="h-4 w-4" /> Profile
+                  </Link>
+                  {session.role !== "admin" && (
                     <Link href="/dashboard/user/orders" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setProfileOpen(false)}>
                       <Package className="h-4 w-4" /> My Orders
                     </Link>

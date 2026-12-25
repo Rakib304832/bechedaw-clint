@@ -1,11 +1,8 @@
-import SellerOverview from "@/app/dashboard/seller/page";
-import { RoleGate } from "@/components/dashboard/role-gate";
-
-/** Canonical seller dashboard route (demo client guard). */
-export default function SellerDashboardPage() {
-  return (
-    <RoleGate allow={["seller"]}>
-      <SellerOverview />
-    </RoleGate>
-  );
+﻿"use client";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+export default function SellerDashboardRedirect() {
+  const router = useRouter();
+  useEffect(() => { router.replace("/dashboard/seller"); }, [router]);
+  return <div className="p-8 text-sm text-slate-600">Opening seller dashboard...</div>;
 }

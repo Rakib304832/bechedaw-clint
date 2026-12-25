@@ -6,7 +6,7 @@ import { useState } from "react";
 import {
   ShoppingBag, LayoutDashboard, Package, Star, Store, PlusCircle,
   Users, ClipboardCheck, BadgeCheck, BarChart3, Menu, X, LogOut,
-  ChevronRight, Home, Shield, UserCircle,
+  ChevronRight, Home, Shield, UserCircle, Heart, Bell, User, ReceiptText, CreditCard, FolderTree, ShoppingCart,
 } from "lucide-react";
 import { clearSession, type AppRole } from "@/lib/auth";
 import { useAuthSession } from "@/lib/use-auth-session";
@@ -19,18 +19,25 @@ const groups: NavGroup[] = [
     title: "Buyer",
     role: "buyer",
     items: [
-      { href: "/buyer/dashboard", label: "Overview", icon: LayoutDashboard },
+      { href: "/dashboard/user", label: "Overview", icon: LayoutDashboard },
       { href: "/dashboard/user/orders", label: "My Orders", icon: Package },
       { href: "/dashboard/user/reviews", label: "My Reviews", icon: Star },
+      { href: "/dashboard/user/wishlist", label: "Wishlist", icon: Heart },
+      { href: "/dashboard/user/notifications", label: "Notifications", icon: Bell },
+      { href: "/dashboard/user/become-seller", label: "Become a Seller", icon: Store },
+      { href: "/dashboard/user/profile", label: "Profile & Settings", icon: User },
     ],
   },
   {
     title: "Seller",
     role: "seller",
     items: [
-      { href: "/seller/dashboard", label: "Overview", icon: BarChart3 },
+      { href: "/dashboard/seller", label: "Overview", icon: BarChart3 },
       { href: "/dashboard/seller/listings", label: "My Listings", icon: Store },
       { href: "/dashboard/seller/listings/create", label: "Create Listing", icon: PlusCircle },
+      { href: "/dashboard/seller/sales", label: "Sales / Orders", icon: ReceiptText },
+      { href: "/dashboard/seller/purchases", label: "My Purchases", icon: ShoppingCart },
+      { href: "/dashboard/seller/profile", label: "Seller Profile", icon: User },
     ],
   },
   {
@@ -41,6 +48,10 @@ const groups: NavGroup[] = [
       { href: "/dashboard/admin/users", label: "Users", icon: Users },
       { href: "/dashboard/admin/sellers", label: "Seller Applications", icon: BadgeCheck },
       { href: "/dashboard/admin/listings", label: "Listings Moderation", icon: ClipboardCheck },
+      { href: "/dashboard/admin/categories", label: "Categories", icon: FolderTree },
+      { href: "/dashboard/admin/orders", label: "Orders", icon: Package },
+      { href: "/dashboard/admin/transactions", label: "Transactions", icon: CreditCard },
+      { href: "/dashboard/admin/reviews", label: "Reviews", icon: Star },
     ],
   },
 ];
@@ -84,9 +95,7 @@ function DashboardNav({
             <div className="space-y-1">
               {g.items.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href ||
-                  (item.href === "/buyer/dashboard" && pathname.startsWith("/dashboard/user")) ||
-                  (item.href === "/seller/dashboard" && pathname.startsWith("/dashboard/seller"));
+                const active = pathname === item.href || (item.href !== "/dashboard/admin" && pathname.startsWith(item.href + "/"));
                 return (
                   <Link
                     key={item.href}

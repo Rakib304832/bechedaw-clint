@@ -22,7 +22,6 @@ export default function DashboardIndexPage() {
 
   return (
     <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-600">
-      Opening your dashboard…
-    </div>
+      Opening your dashboard...</div>
   );
 }

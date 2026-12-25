@@ -48,17 +48,17 @@ Open http://localhost:3000.
 - `npm run start` — start production server
 - `npm run lint` — run ESLint
 
-## Test credentials (seeded backend accounts)
+## Test credentials (demo accounts)
 
-All seeded demo accounts use password **`demo123`**:
+For evaluation, use the seeded demo **buyer** and **seller** accounts (credentials are shared separately with the evaluator; admin credentials are not published in the client UI/repo).
 
-| Role | Email | Password | Notes |
-| --- | --- | --- | --- |
-| Admin | `admin@bechedaw.demo` | `demo123` | Full moderation and analytics |
-| Buyer | `buyer@bechedaw.demo` | `demo123` | `role: user` |
-| Seller | `seller@bechedaw.demo` | `demo123` | `role: seller`, `sellerStatus: approved` |
+| Role | Access | Notes |
+| --- | --- | --- |
+| Buyer | Demo buyer account | `role: user` |
+| Seller | Demo seller account | `role: seller`, `sellerStatus: approved` |
+| Admin | Private | Admin access is restricted and credentials are not exposed publicly |
 
-Sign in at `/login`. You can also create a new account at `/register` with `intent: "buy"` or `intent: "sell"`; seller registrations start with `sellerStatus: "pending"` until an admin approves them. Admin registration is disabled by the API. The login screen includes one-click fill buttons for the three seeded accounts.
+Sign in at `/login`. You can also create a new account at `/register` with `intent: "buy"` or `intent: "sell"`; seller registrations start with `sellerStatus: "pending"` until an admin approves them. Admin registration is disabled by the API. The login screen includes one-click sign-in for buyer and seller demo accounts only.
 
 ## API integration
 

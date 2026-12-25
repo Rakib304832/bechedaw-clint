@@ -1,0 +1,57 @@
+﻿"use client";
+import { useEffect, useState } from "react";
+import { ErrorState, LoadingState } from "@/components/ui/api-state";
+import { PageHeader } from "@/components/dashboard/ui";
+import { apiFetch } from "@/lib/api";
+import { loadMyProfile } from "@/lib/api-loaders";
+import { useApiResource } from "@/lib/use-api-resource";
+import { useToast } from "@/components/ui/toast";
+import { ensureVerifiedSession } from "@/lib/auth";
+
+export default function SellerProfilePage() {
+  const toast = useToast();
+  const resource = useApiResource((signal) => loadMyProfile(signal), []);
+  const [form, setForm] = useState({ name: "", phone: "", address: "", image: "", businessName: "", businessDescription: "" });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const p = resource.data as Record<string, unknown> | null;
+    if (p) setForm({
+      name: String(p.name || ""), phone: String(p.phone || ""), address: String(p.address || ""), image: String(p.image || ""),
+      businessName: String(p.businessName || ""), businessDescription: String(p.businessDescription || ""),
+    });
+  }, [resource.data]);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    try {
+      await apiFetch("/api/v1/users/me/profile", { method: "PATCH", body: form });
+      await ensureVerifiedSession();
+      toast.success("Seller profile updated.");
+      resource.reload();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Could not update profile."); }
+    finally { setBusy(false); }
+  };
+
+  if (resource.loading) return <LoadingState label="Loading profile..." />;
+  if (resource.error) return <ErrorState message={resource.error} onRetry={resource.reload} />;
+  const p = resource.data as Record<string, unknown> | null;
+
+  return (
+    <div>
+      <PageHeader eyebrow="Seller dashboard" title="Seller profile" description="Manage your public seller information and contact details." />
+      <form onSubmit={save} className="max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Name</label><input value={form.name} onChange={(e)=>setForm(s=>({...s,name:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+          <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Phone</label><input value={form.phone} onChange={(e)=>setForm(s=>({...s,phone:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+        </div>
+        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business name</label><input value={form.businessName} onChange={(e)=>setForm(s=>({...s,businessName:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business description</label><textarea rows={4} value={form.businessDescription} onChange={(e)=>setForm(s=>({...s,businessDescription:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Address</label><input value={form.address} onChange={(e)=>setForm(s=>({...s,address:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Image URL</label><input value={form.image} onChange={(e)=>setForm(s=>({...s,image:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+        <p className="text-xs text-slate-500">Email: {String(p?.email || "")} · Role: {String(p?.role || "")} · Seller status: {String(p?.sellerStatus || "n/a")}</p>
+        <button disabled={busy} type="submit" className="rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60">{busy ? "Saving..." : "Save seller profile"}</button>
+      </form>
+    </div>
+  );
+}

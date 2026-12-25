@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -26,7 +26,7 @@ export default function SellerListingsPage() {
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const resource = useApiResource((signal) => loadMyListings(signal), []);
-  const items = useMemo(() => resource.data || [], [resource.data]);
+  const items = useMemo(() => resource.data?.items || [], [resource.data]);
 
   const filtered = useMemo(() => {
     return items.filter((l) => {
@@ -95,7 +95,7 @@ export default function SellerListingsPage() {
       </div>
 
       {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
-      {resource.loading && <div className="mt-6"><LoadingState label="Loading your listings…" /></div>}
+      {resource.loading && <div className="mt-6"><LoadingState label="Loading your listingsâ€¦" /></div>}
       {resource.error && <div className="mt-6"><ErrorState message={resource.error} onRetry={resource.reload} /></div>}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -122,7 +122,7 @@ export default function SellerListingsPage() {
                           <Link href={`/listings/${listing.id}`} className="block max-w-xs truncate font-semibold text-slate-900 hover:text-emerald-700">
                             {listing.title}
                           </Link>
-                          <p className="mt-0.5 text-xs text-slate-500">{listing.category} · {listing.condition}</p>
+                          <p className="mt-0.5 text-xs text-slate-500">{listing.category} Â· {listing.condition}</p>
                         </div>
                       </div>
                     </td>
@@ -164,3 +164,5 @@ export default function SellerListingsPage() {
     </div>
   );
 }
+
+

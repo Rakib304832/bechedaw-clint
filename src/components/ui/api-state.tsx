@@ -2,7 +2,7 @@
 
 import { AlertCircle, Loader2 } from "lucide-react";
 
-export function LoadingState({ label = "Loading from Bechedaw API…" }: { label?: string }) {
+export function LoadingState({ label = "Loading from Bechedaw API..." }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-sm text-slate-500">
       <Loader2 className="h-4 w-4 animate-spin text-emerald-600" /> {label}

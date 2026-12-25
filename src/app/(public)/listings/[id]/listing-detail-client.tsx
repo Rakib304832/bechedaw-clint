@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/toast";
 import { useState } from "react";
 import {
   MapPin, Eye, BadgeCheck, Heart, Share2, ShieldCheck, Truck, MessageCircle,
@@ -78,7 +79,7 @@ function AiAssistant({ listingTitle, price }: { listingTitle: string; price: str
               ))}
               {pending && (
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking…
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinkingâ€¦
                 </div>
               )}
             </div>
@@ -102,6 +103,7 @@ function AiAssistant({ listingTitle, price }: { listingTitle: string; price: str
 
 export function ListingDetailClient({ id }: { id: string }) {
   const router = useRouter();
+  const toast = useToast();
   const [activeImg, setActiveImg] = useState(0);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
@@ -190,7 +192,7 @@ export function ListingDetailClient({ id }: { id: string }) {
   };
 
   if (listingResource.loading) {
-    return <div className="mx-auto max-w-7xl px-4 py-16"><LoadingState label="Loading listing…" /></div>;
+    return <div className="mx-auto max-w-7xl px-4 py-16"><LoadingState label="Loading listingâ€¦" /></div>;
   }
   if (listingResource.error) {
     return <div className="mx-auto max-w-7xl px-4 py-16"><ErrorState message={listingResource.error} onRetry={listingResource.reload} /></div>;
@@ -273,7 +275,7 @@ export function ListingDetailClient({ id }: { id: string }) {
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-700">{listing.sellerName.charAt(0)}</span>
                 <div>
                   <p className="flex items-center gap-1.5 font-semibold text-slate-900">{listing.sellerName}{listing.sellerVerified && <BadgeCheck className="h-4 w-4 text-emerald-500" />}</p>
-                  <p className="flex items-center gap-1 text-sm text-slate-500"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {listing.sellerRating > 0 ? `${listing.sellerRating} rating · ` : ""}Verified seller</p>
+                  <p className="flex items-center gap-1 text-sm text-slate-500"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {listing.sellerRating > 0 ? `${listing.sellerRating} rating Â· ` : ""}Verified seller</p>
                 </div>
               </div>
               <button onClick={() => void navigator.clipboard?.writeText(window.location.href)} className="text-sm font-medium text-slate-500 hover:text-slate-900" aria-label="Copy link"><Share2 className="h-4 w-4" /></button>
@@ -312,7 +314,7 @@ export function ListingDetailClient({ id }: { id: string }) {
               <h2 className="text-xl font-bold text-slate-900">Place order</h2>
               <button type="button" onClick={() => setOrderOpen(false)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
             </div>
-            <p className="text-sm text-slate-600">{listing.title} · {formatBDT(listing.price)}</p>
+            <p className="text-sm text-slate-600">{listing.title} Â· {formatBDT(listing.price)}</p>
             {(["fullName", "phone", "addressLine", "city", "postalCode"] as const).map((field) => (
               <div key={field}>
                 <label className="mb-1 block text-xs font-semibold capitalize text-slate-700">{field.replace(/([A-Z])/g, " $1")}</label>
@@ -325,7 +327,7 @@ export function ListingDetailClient({ id }: { id: string }) {
               </div>
             ))}
             <button disabled={ordering} type="submit" className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-              {ordering ? "Submitting…" : "Confirm order"}
+              {ordering ? "Submittingâ€¦" : "Confirm order"}
             </button>
           </form>
         </div>
@@ -333,3 +335,4 @@ export function ListingDetailClient({ id }: { id: string }) {
     </div>
   );
 }
+
