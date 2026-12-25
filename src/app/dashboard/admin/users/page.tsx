@@ -1,7 +1,7 @@
 ﻿"use client";
 
-import { useMemo, useState } from "react";
-import { Search, Users, ShieldCheck, Store, User, Ban, CheckCircle2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Search, Users, ShieldCheck, Store, User, Ban, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { apiFetch } from "@/lib/api";
@@ -9,6 +9,8 @@ import { loadAdminUsers } from "@/lib/api-loaders";
 import { formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
 import type { AdminUser, Role } from "@/lib/types";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
 
 const tabs: { label: string; value: Role | "All" }[] = [
   { label: "All", value: "All" },
@@ -24,23 +26,29 @@ const roleMeta: Record<Role, { label: string; cls: string; icon: typeof User }> 
 };
 
 export default function AdminUsersPage() {
+  const toast = useToast();
   const [active, setActive] = useState<Role | "All">("All");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
-  const resource = useApiResource((signal) => loadAdminUsers({}, signal), []);
-  const users = useMemo(() => (resource.data?.items || []) as AdminUser[], [resource.data]);
+  const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (users as AdminUser[]).filter(
-      (u) =>
-        (active === "All" || u.role === active) &&
-        (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-    );
-  }, [users, active, query]);
+  const resource = useApiResource(
+    (signal) => loadAdminUsers({ page, limit: 10, role: active === "All" ? undefined : active, search: query.trim() || undefined }, signal),
+    [page, active, query]
+  );
 
-  const toggleStatus = async (user: AdminUser) => {
+  const data = resource.data;
+  const users = useMemo(() => (data?.items || []) as AdminUser[], [data]);
+  const total = data?.pagination.total ?? users.length;
+  const totalPages = data?.pagination.totalPages ?? 1;
+
+  useEffect(() => { setPage(1); }, [active, query]);
+
+  const doToggleStatus = async () => {
+    if (!confirmUser) return;
+    const user = confirmUser;
     setBusyId(user.id);
     setActionError("");
     try {
@@ -48,9 +56,13 @@ export default function AdminUsersPage() {
         method: "PATCH",
         body: { isBanned: user.status === "active" },
       });
+      toast.success(user.status === "active" ? "User suspended." : "User activated.");
+      setConfirmUser(null);
       resource.reload();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Unable to update user status.");
+      const msg = err instanceof Error ? err.message : "Unable to update user status.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setBusyId("");
     }
@@ -64,25 +76,25 @@ export default function AdminUsersPage() {
         description="View accounts, roles, and activity across the platform."
       />
 
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Total users</p>
+          <p className="text-sm text-slate-500">Users on page</p>
           <p className="mt-2 text-2xl font-bold text-slate-900">{users.length}</p>
           <p className="mt-2 text-xs text-slate-500">From the Bechedaw API</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Active</p>
+          <p className="text-sm text-slate-500">Active (page)</p>
           <p className="mt-2 text-2xl font-bold text-emerald-700">{users.filter((u) => u.status === "active").length}</p>
           <p className="mt-2 text-xs text-slate-500">In good standing</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Sellers</p>
-          <p className="mt-2 text-2xl font-bold text-cyan-700">{users.filter((u) => u.role === "seller").length}</p>
-          <p className="mt-2 text-xs text-slate-500">Verified and pending</p>
+          <p className="text-sm text-slate-500">Total matching</p>
+          <p className="mt-2 text-2xl font-bold text-cyan-700">{total}</p>
+          <p className="mt-2 text-xs text-slate-500">Across current filter</p>
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="inline-flex flex-wrap gap-2">
           {tabs.map((t) => (
             <button
@@ -98,7 +110,7 @@ export default function AdminUsersPage() {
             </button>
           ))}
         </div>
-        <div className="relative sm:w-72">
+        <div className="relative w-full lg:w-72">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
@@ -114,7 +126,7 @@ export default function AdminUsersPage() {
       {resource.error && <div className="mt-6"><ErrorState message={resource.error} onRetry={resource.reload} /></div>}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {!resource.loading && !resource.error && filtered.length > 0 ? (
+        {!resource.loading && !resource.error && users.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
@@ -128,9 +140,10 @@ export default function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.map((u) => {
+                {users.map((u) => {
                   const meta = roleMeta[u.role] || roleMeta.user;
                   const Icon = meta.icon;
+                  const isBusy = busyId === u.id;
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/60">
                       <td className="px-5 py-4">
@@ -138,9 +151,9 @@ export default function AdminUsersPage() {
                           <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
                             {u.name.charAt(0)}
                           </span>
-                          <div>
-                            <p className="font-semibold text-slate-900">{u.name}</p>
-                            <p className="text-xs text-slate-500">{u.email}</p>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-900">{u.name}</p>
+                            <p className="truncate text-xs text-slate-500">{u.email}</p>
                           </div>
                         </div>
                       </td>
@@ -149,9 +162,7 @@ export default function AdminUsersPage() {
                           <Icon className="h-3.5 w-3.5" /> {meta.label}
                         </span>
                       </td>
-                      <td className="px-5 py-4">
-                        <StatusBadge status={u.status} />
-                      </td>
+                      <td className="px-5 py-4"><StatusBadge status={u.status} /></td>
                       <td className="px-5 py-4 text-slate-600">{u.orders}</td>
                       <td className="px-5 py-4 text-slate-600">{formatDate(u.joinedAt)}</td>
                       <td className="px-5 py-4 text-right">
@@ -159,8 +170,8 @@ export default function AdminUsersPage() {
                           <span className="text-xs text-slate-400">Protected</span>
                         ) : (
                           <button
-                            disabled={busyId === u.id}
-                            onClick={() => void toggleStatus(u)}
+                            disabled={isBusy}
+                            onClick={() => setConfirmUser(u)}
                             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${
                               u.status === "active"
                                 ? "border-rose-200 text-rose-600 hover:bg-rose-50"
@@ -168,7 +179,7 @@ export default function AdminUsersPage() {
                             }`}
                           >
                             {u.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                            {u.status === "active" ? "Suspend" : "Activate"}
+                            {isBusy ? "Saving..." : u.status === "active" ? "Suspend" : "Activate"}
                           </button>
                         )}
                       </td>
@@ -185,13 +196,28 @@ export default function AdminUsersPage() {
             <p className="mt-2 text-sm text-slate-600">Try a different role filter or search term.</p>
           </div>
         ) : null}
+
+        {!resource.loading && !resource.error && totalPages > 1 && (
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
+            <p className="text-sm text-slate-500">Page {page} of {totalPages}</p>
+            <div className="flex items-center gap-2">
+              <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><ChevronLeft className="h-4 w-4" /> Prev</button>
+              <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Next <ChevronRight className="h-4 w-4" /></button>
+            </div>
+          </div>
+        )}
       </div>
+
+      <ConfirmDialog
+        open={!!confirmUser}
+        title={confirmUser?.status === "active" ? "Suspend this user?" : "Activate this user?"}
+        description={confirmUser ? `${confirmUser.name} (${confirmUser.email}) will be ${confirmUser.status === "active" ? "suspended and blocked from active access" : "reactivated"}.` : undefined}
+        confirmLabel={confirmUser?.status === "active" ? "Suspend user" : "Activate user"}
+        danger={confirmUser?.status === "active"}
+        busy={!!busyId}
+        onCancel={() => !busyId && setConfirmUser(null)}
+        onConfirm={doToggleStatus}
+      />
     </div>
   );
 }
-
-
-
-
-
-

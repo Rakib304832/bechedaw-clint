@@ -1,32 +1,34 @@
 ﻿"use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Check, X, Search, Eye } from "lucide-react";
+import { ClipboardCheck, Check, X, Search, Eye, ChevronLeft, ChevronRight } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { apiFetch } from "@/lib/api";
 import { loadListings, loadPendingListings } from "@/lib/api-loaders";
 import { formatBDT, formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
+import { useToast } from "@/components/ui/toast";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Listing } from "@/lib/types";
 
 const tabs = ["Pending", "Approved", "All"] as const;
+const PAGE_SIZE = 8;
 
 export default function AdminListingsPage() {
+  const toast = useToast();
   const [active, setActive] = useState<(typeof tabs)[number]>("Pending");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState("");
-  const [actionError, setActionError] = useState("");
+  const [confirm, setConfirm] = useState<{ listing: Listing; decision: "approve" | "reject" } | null>(null);
 
   const pendingResource = useApiResource((signal) => loadPendingListings(signal), []);
   const approvedResource = useApiResource((signal) => loadListings({ limit: 50 }, signal), []);
 
   const pending = useMemo(() => pendingResource.data || [], [pendingResource.data]);
-  const approved = useMemo(
-    () => approvedResource.data?.items || [],
-    [approvedResource.data]
-  );
+  const approved = useMemo(() => approvedResource.data?.items || [], [approvedResource.data]);
   const items = useMemo(() => {
     const combined =
       active === "Pending" ? pending : active === "Approved" ? approved : [...pending, ...approved];
@@ -36,17 +38,22 @@ export default function AdminListingsPage() {
     );
   }, [active, pending, approved, query]);
 
-  const decide = async (listing: Listing, decision: "approve" | "reject") => {
+  useEffect(() => { setPage(1); }, [active, query]);
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const paged = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const doDecide = async () => {
+    if (!confirm) return;
+    const { listing, decision } = confirm;
     setBusyId(listing.id);
-    setActionError("");
     try {
-      await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}/${decision}`, {
-        method: "PATCH",
-      });
+      await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}/${decision}`, { method: "PATCH" });
+      toast.success(decision === "approve" ? "Listing approved." : "Listing rejected.");
+      setConfirm(null);
       pendingResource.reload();
       approvedResource.reload();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Unable to update listing.");
+      toast.error(err instanceof Error ? err.message : "Unable to update listing.");
     } finally {
       setBusyId("");
     }
@@ -59,11 +66,11 @@ export default function AdminListingsPage() {
     <div>
       <PageHeader
         eyebrow="Admin dashboard"
-        title="Listings moderation"
+        title="Listings"
         description="Review submitted items before they appear in the marketplace."
       />
 
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <p className="text-sm text-amber-700">Needs review</p>
           <p className="mt-2 text-2xl font-bold text-amber-900">{pending.length}</p>
@@ -81,7 +88,7 @@ export default function AdminListingsPage() {
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="inline-flex flex-wrap gap-2">
           {tabs.map((t) => (
             <button
@@ -97,7 +104,7 @@ export default function AdminListingsPage() {
             </button>
           ))}
         </div>
-        <div className="relative sm:w-72">
+        <div className="relative w-full lg:w-72">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
@@ -108,13 +115,12 @@ export default function AdminListingsPage() {
         </div>
       </div>
 
-      {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
       {loading && <div className="mt-6"><LoadingState label="Loading listings..." /></div>}
       {!loading && error && <div className="mt-6"><ErrorState message={error} onRetry={() => { pendingResource.reload(); approvedResource.reload(); }} /></div>}
 
       <div className="mt-6 space-y-4">
-        {!loading && !error && items.length > 0 ? (
-          items.map((listing) => (
+        {!loading && !error && paged.length > 0 ? (
+          paged.map((listing) => (
             <div key={listing.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={listing.images[0]} alt="" className="h-20 w-20 flex-none rounded-xl object-cover" />
@@ -126,7 +132,7 @@ export default function AdminListingsPage() {
                   <StatusBadge status={listing.status} />
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
-                  {listing.category} Â· {listing.condition} Â· {listing.location}
+                  {listing.category} · {listing.condition} · {listing.location}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                   <span className="font-semibold text-slate-800">{formatBDT(listing.price)}</span>
@@ -135,19 +141,19 @@ export default function AdminListingsPage() {
                   <span>Posted {formatDate(listing.postedAt)}</span>
                 </div>
               </div>
-              <div className="flex flex-none gap-2">
+              <div className="flex flex-none flex-wrap gap-2">
                 {listing.status === "pending" ? (
                   <>
                     <button
                       disabled={busyId === listing.id}
-                      onClick={() => void decide(listing, "approve")}
+                      onClick={() => setConfirm({ listing, decision: "approve" })}
                       className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                     >
                       <Check className="h-4 w-4" /> Approve
                     </button>
                     <button
                       disabled={busyId === listing.id}
-                      onClick={() => void decide(listing, "reject")}
+                      onClick={() => setConfirm({ listing, decision: "reject" })}
                       className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                     >
                       <X className="h-4 w-4" /> Reject
@@ -169,7 +175,27 @@ export default function AdminListingsPage() {
           </div>
         ) : null}
       </div>
+
+      {!loading && !error && totalPages > 1 && (
+        <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
+          <p className="text-sm text-slate-500">Page {page} of {totalPages}</p>
+          <div className="flex items-center gap-2">
+            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><ChevronLeft className="h-4 w-4" /> Prev</button>
+            <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Next <ChevronRight className="h-4 w-4" /></button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={!!confirm}
+        title={confirm?.decision === "approve" ? "Approve this listing?" : "Reject this listing?"}
+        description={confirm ? `"${confirm.listing.title}" will be ${confirm.decision === "approve" ? "published to the public marketplace" : "removed from the approval queue"}.` : undefined}
+        confirmLabel={confirm?.decision === "approve" ? "Approve listing" : "Reject listing"}
+        danger={confirm?.decision === "reject"}
+        busy={!!busyId}
+        onCancel={() => !busyId && setConfirm(null)}
+        onConfirm={doDecide}
+      />
     </div>
   );
 }
-
