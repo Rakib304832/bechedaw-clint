@@ -95,7 +95,7 @@ export default function SellerListingsPage() {
       </div>
 
       {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
-      {resource.loading && <div className="mt-6"><LoadingState label="Loading your listingsâ€¦" /></div>}
+      {resource.loading && <div className="mt-6"><LoadingState label="Loading your listings..." /></div>}
       {resource.error && <div className="mt-6"><ErrorState message={resource.error} onRetry={resource.reload} /></div>}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -164,5 +164,7 @@ export default function SellerListingsPage() {
     </div>
   );
 }
+
+
 
 

@@ -79,7 +79,7 @@ function AiAssistant({ listingTitle, price }: { listingTitle: string; price: str
               ))}
               {pending && (
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinkingâ€¦
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking...
                 </div>
               )}
             </div>
@@ -222,7 +222,7 @@ export function ListingDetailClient({ id }: { id: string }) {
   };
 
   if (listingResource.loading) {
-    return <div className="mx-auto max-w-7xl px-4 py-16"><LoadingState label="Loading listingâ€¦" /></div>;
+    return <div className="mx-auto max-w-7xl px-4 py-16"><LoadingState label="Loading listing..." /></div>;
   }
   if (listingResource.error) {
     return <div className="mx-auto max-w-7xl px-4 py-16"><ErrorState message={listingResource.error} onRetry={listingResource.reload} /></div>;
@@ -357,7 +357,7 @@ export function ListingDetailClient({ id }: { id: string }) {
               </div>
             ))}
             <button disabled={ordering} type="submit" className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-              {ordering ? "Submittingâ€¦" : "Confirm order"}
+              {ordering ? "Placing order..." : "Confirm order & pay"}
             </button>
           </form>
         </div>
@@ -365,6 +365,8 @@ export function ListingDetailClient({ id }: { id: string }) {
     </div>
   );
 }
+
+
 
 
 

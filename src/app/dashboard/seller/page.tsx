@@ -95,7 +95,7 @@ export default function SellerDashboardPage() {
           </Link>
         </div>
         <div className="divide-y divide-slate-100">
-          {listingsResource.loading && <div className="p-5"><LoadingState label="Loading your listingsâ€¦" /></div>}
+          {listingsResource.loading && <div className="p-5"><LoadingState label="Loading your listings..." /></div>}
           {listingsResource.error && <div className="p-5"><ErrorState message={listingsResource.error} onRetry={listingsResource.reload} /></div>}
           {!listingsResource.loading && !listingsResource.error && myListings.length === 0 && (
             <p className="px-5 py-8 text-center text-sm text-slate-500">You haven&apos;t created any listings yet.</p>
@@ -119,4 +119,5 @@ export default function SellerDashboardPage() {
     </div>
   );
 }
+
 

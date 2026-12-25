@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -109,7 +109,7 @@ export default function AdminListingsPage() {
       </div>
 
       {actionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
-      {loading && <div className="mt-6"><LoadingState label="Loading listings…" /></div>}
+      {loading && <div className="mt-6"><LoadingState label="Loading listings..." /></div>}
       {!loading && error && <div className="mt-6"><ErrorState message={error} onRetry={() => { pendingResource.reload(); approvedResource.reload(); }} /></div>}
 
       <div className="mt-6 space-y-4">
@@ -126,7 +126,7 @@ export default function AdminListingsPage() {
                   <StatusBadge status={listing.status} />
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
-                  {listing.category} · {listing.condition} · {listing.location}
+                  {listing.category} Â· {listing.condition} Â· {listing.location}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                   <span className="font-semibold text-slate-800">{formatBDT(listing.price)}</span>
@@ -172,3 +172,4 @@ export default function AdminListingsPage() {
     </div>
   );
 }
+

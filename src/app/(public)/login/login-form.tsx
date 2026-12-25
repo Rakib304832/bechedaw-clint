@@ -105,7 +105,7 @@ export function LoginForm() {
         {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
         <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60">
-          <LogIn className="h-4 w-4" /> {busy ? "Signing inâ€¦" : "Sign in"}
+          <LogIn className="h-4 w-4" /> {busy ? "Signing in..." : "Sign in"}
         </button>
       </form>
 
@@ -139,5 +139,6 @@ export function LoginForm() {
     </div>
   );
 }
+
 
 

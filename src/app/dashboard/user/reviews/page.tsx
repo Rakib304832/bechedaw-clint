@@ -107,7 +107,7 @@ export default function UserReviewsPage() {
         </div>
       )}
 
-      {reviewsResource.loading && <div className="mt-8"><LoadingState label="Loading your reviewsâ€¦" /></div>}
+      {reviewsResource.loading && <div className="mt-8"><LoadingState label="Loading your reviews..." /></div>}
       {reviewsResource.error && (
         <div className="mt-8"><ErrorState message={reviewsResource.error} onRetry={reviewsResource.reload} /></div>
       )}
@@ -205,7 +205,7 @@ export default function UserReviewsPage() {
                   Cancel
                 </button>
                 <button type="submit" disabled={busy || eligibleOrders.length === 0} className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
-                  <MessageSquare className="h-4 w-4" /> {busy ? "Submittingâ€¦" : "Submit review"}
+                  <MessageSquare className="h-4 w-4" /> {busy ? "Submitting..." : "Submit review"}
                 </button>
               </div>
             </form>
@@ -215,4 +215,5 @@ export default function UserReviewsPage() {
     </div>
   );
 }
+
 
