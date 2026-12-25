@@ -1,29 +1,35 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  User, Mail, Lock, Eye, EyeOff, Store, ShoppingBag, ArrowRight, ShieldCheck,
-} from "lucide-react";
-import {
-  dashboardHrefForRole,
-  getSession,
-  register,
-} from "@/lib/auth";
+import { User, Mail, Lock, Eye, EyeOff, Store, ShoppingBag, ArrowRight, ShieldCheck, ImagePlus } from "lucide-react";
+import { dashboardHrefForRole, getSession, register } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 
 type Intent = "buy" | "sell";
 
+function validatePassword(password: string): string | null {
+  if (password.length < 6) return "Password must be at least 6 characters.";
+  if (!/[A-Z]/.test(password)) return "Password must include at least one uppercase letter.";
+  if (!/[a-z]/.test(password)) return "Password must include at least one lowercase letter.";
+  return null;
+}
+
 export function RegisterForm() {
   const router = useRouter();
+  const toast = useToast();
   const [intent, setIntent] = useState<Intent>("buy");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [profileImage, setProfileImage] = useState("");
+  const [profilePreview, setProfilePreview] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,16 +39,31 @@ export function RegisterForm() {
     if (session) router.replace(dashboardHrefForRole(session.role));
   }, [router]);
 
+  const onImageChange = (file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = typeof reader.result === "string" ? reader.result : "";
+      setProfilePreview(value);
+      setProfileImage(value);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (!name.trim()) return setError("Please enter your name.");
-    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter a valid email address.");
-    if (password.length < 6 || !/[a-z]/.test(password) || !/[A-Z]/.test(password)) {
-      return setError("Password must be at least 6 characters with one uppercase and one lowercase letter.");
-    }
+    if (!email.trim()) return setError("Please enter your email.");
+    const passwordError = validatePassword(password);
+    if (passwordError) return setError(passwordError);
     if (password !== confirmPassword) return setError("Passwords do not match.");
-    if (!agree) return setError("You must agree to the Terms and Privacy Policy.");
+    if (intent === "sell" && !businessName.trim()) return setError("Please enter your business or seller name.");
+    if (!agree) return setError("Please accept the terms to continue.");
 
     setBusy(true);
     try {
@@ -51,103 +72,131 @@ export function RegisterForm() {
         email: email.trim(),
         password,
         intent,
-        ...(intent === "sell" && businessName.trim()
-          ? { businessName: businessName.trim() }
-          : {}),
+        businessName: businessName.trim() || undefined,
       });
+      toast.success("Account created successfully.");
+      if (profileImage) {
+        // Best-effort: profile image is previewed locally; backend profile upload API may differ.
+        try { localStorage.setItem(`bechedaw.profileImage.${session.email}`, profileImage); } catch { /* ignore */ }
+      }
       router.push(dashboardHrefForRole(session.role));
       router.refresh();
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to create your account right now. Please try again."
-      );
+      if (err instanceof ApiError) setError(err.message);
+      else setError(err instanceof Error ? err.message : "Unable to create account.");
+    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="mb-2 text-sm font-medium text-slate-700">I want to</p>
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setIntent("buy")} className={`flex items-center justify-center gap-2 rounded-xl border-2 py-3 text-sm font-semibold transition ${intent === "buy" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>
-            <ShoppingBag className="h-4 w-4" /> Buy
-          </button>
-          <button type="button" onClick={() => setIntent("sell")} className={`flex items-center justify-center gap-2 rounded-xl border-2 py-3 text-sm font-semibold transition ${intent === "sell" ? "border-cyan-500 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>
-            <Store className="h-4 w-4" /> Sell
-          </button>
-        </div>
-        <p className="mt-2 flex items-center gap-1 text-xs text-slate-500">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          {intent === "sell"
-            ? "Seller accounts require admin approval before you can list items."
-            : "Admin registration is disabled."}
-        </p>
+    <div>
+      <div className="mb-6 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setIntent("buy")}
+          className={`rounded-2xl border p-4 text-left transition ${intent === "buy" ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-100" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+        >
+          <ShoppingBag className={`h-5 w-5 ${intent === "buy" ? "text-emerald-600" : "text-slate-400"}`} />
+          <p className={`mt-3 text-sm font-semibold ${intent === "buy" ? "text-emerald-900" : "text-slate-800"}`}>I want to Buy</p>
+          <p className="mt-1 text-xs text-slate-500">Browse and purchase pre-owned goods.</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setIntent("sell")}
+          className={`rounded-2xl border p-4 text-left transition ${intent === "sell" ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-100" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+        >
+          <Store className={`h-5 w-5 ${intent === "sell" ? "text-emerald-600" : "text-slate-400"}`} />
+          <p className={`mt-3 text-sm font-semibold ${intent === "sell" ? "text-emerald-900" : "text-slate-800"}`}>I want to Sell</p>
+          <p className="mt-1 text-xs text-slate-500">Apply as a verified seller (admin approval).</p>
+        </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-slate-700">Full name</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">Full name</label>
           <div className="relative">
             <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input id="name" type="text" required autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setError(""); }} placeholder="Your full name" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Your full name" className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           </div>
         </div>
 
         <div>
-          <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">Email address</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">Email address</label>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} placeholder="you@example.com" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">Profile image <span className="font-normal text-slate-400">(optional)</span></label>
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+              {profilePreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={profilePreview} alt="Profile preview" className="h-full w-full object-cover" />
+              ) : (
+                <ImagePlus className="h-5 w-5 text-slate-400" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <input type="file" accept="image/*" onChange={(e) => onImageChange(e.target.files?.[0] || null)} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-slate-800" />
+              <p className="mt-1 text-xs text-slate-500">PNG/JPG preview shown before submit.</p>
+            </div>
           </div>
         </div>
 
         {intent === "sell" && (
           <div>
-            <label htmlFor="businessName" className="mb-1.5 block text-sm font-medium text-slate-700">Business name (optional)</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">Business / seller name</label>
             <div className="relative">
               <Store className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input id="businessName" type="text" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Your shop or store name" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+              <input type="text" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="e.g. Rafi's Tech" className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
             </div>
+            <p className="mt-1.5 text-xs text-slate-500">Seller accounts are reviewed by an admin before listings go live.</p>
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input id="password" type={showPassword ? "text" : "password"} required minLength={6} autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} placeholder="6+ characters" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-              <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700" aria-label={showPassword ? "Hide password" : "Show password"}>
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 6 chars, upper & lower case" className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-700" aria-label="Show password">
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
-          <div>
-            <label htmlFor="confirm" className="mb-1.5 block text-sm font-medium text-slate-700">Confirm password</label>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input id="confirm" type={showPassword ? "text" : "password"} required minLength={6} autoComplete="new-password" value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }} placeholder="Repeat password" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-            </div>
+          <p className="mt-1.5 text-xs text-slate-500">Must include at least 6 characters, one uppercase letter, and one lowercase letter.</p>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">Confirm password</label>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input type={showConfirm ? "text" : "password"} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Re-enter your password" className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <button type="button" onClick={() => setShowConfirm((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-700" aria-label="Show confirm password">
+              {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
         </div>
 
-        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-600">
-          <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setError(""); }} className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600" />
-          <span>I agree to the <Link href="/terms" className="font-medium text-emerald-700 hover:text-emerald-800">Terms of Service</Link> and <Link href="/privacy" className="font-medium text-emerald-700 hover:text-emerald-800">Privacy Policy</Link>.</span>
+        <label className="flex items-start gap-3 text-sm text-slate-600">
+          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+          <span>
+            I agree to the <Link href="/terms" className="font-medium text-emerald-700 hover:text-emerald-800">Terms</Link> and <Link href="/privacy" className="font-medium text-emerald-700 hover:text-emerald-800">Privacy Policy</Link>.
+          </span>
         </label>
 
-        {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700" role="alert">{error}</p>}
 
-        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60">
-          {busy ? "Creating account..." : "Create account"} {!busy && <ArrowRight className="h-4 w-4" />}
+        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60">
+          <ShieldCheck className="h-4 w-4" /> {busy ? "Creating account..." : "Create account"}
         </button>
       </form>
 
-      <p className="text-center text-sm text-slate-600">
-        Already have an account? <Link href="/login" className="font-semibold text-emerald-700 hover:text-emerald-800">Sign in</Link>
+      <p className="mt-8 text-center text-sm text-slate-600">
+        Already have an account? <Link href="/login" className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800">Sign in <ArrowRight className="h-3.5 w-3.5" /></Link>
       </p>
     </div>
   );

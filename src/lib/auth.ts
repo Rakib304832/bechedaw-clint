@@ -44,21 +44,8 @@ export interface AuthSession {
   user: AuthUser;
 }
 
-// Public demo sign-in shortcuts (non-admin only). Admin credentials are intentionally not exposed in the UI.
-export const DEMO_ACCOUNTS = [
-  {
-    role: "buyer" as AppRole,
-    label: "Buyer",
-    email: "buyer@bechedaw.demo",
-    password: "Demo123",
-  },
-  {
-    role: "seller" as AppRole,
-    label: "Seller",
-    email: "seller@bechedaw.demo",
-    password: "Demo123",
-  },
-];
+// Demo sign-in is brokered by /api/demo on the server; no demo credentials are stored in the client bundle.
+export const DEMO_ROLES: AppRole[] = ["buyer", "seller", "admin"];
 
 const listeners = new Set<() => void>();
 let cachedRaw: string | null | undefined;
