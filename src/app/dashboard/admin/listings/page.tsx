@@ -1,8 +1,8 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Check, X, Search, Eye, ChevronLeft, ChevronRight } from "lucide-react";
+import { ClipboardCheck, Check, X, Search, Eye, ChevronLeft, ChevronRight, Star, StarOff, Trash2 } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { apiFetch } from "@/lib/api";
@@ -22,10 +22,11 @@ export default function AdminListingsPage() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState("");
-  const [confirm, setConfirm] = useState<{ listing: Listing; decision: "approve" | "reject" } | null>(null);
+  const [confirm, setConfirm] = useState<{ listing: Listing; decision: "approve" | "reject" | "delete" } | null>(null);
+  const [sort, setSort] = useState("newest");
 
   const pendingResource = useApiResource((signal) => loadPendingListings(signal), []);
-  const approvedResource = useApiResource((signal) => loadListings({ limit: 50 }, signal), []);
+  const approvedResource = useApiResource((signal) => loadListings({ limit: 50, sort }, signal), [sort]);
 
   const pending = useMemo(() => pendingResource.data || [], [pendingResource.data]);
   const approved = useMemo(() => approvedResource.data?.items || [], [approvedResource.data]);
@@ -33,27 +34,59 @@ export default function AdminListingsPage() {
     const combined =
       active === "Pending" ? pending : active === "Approved" ? approved : [...pending, ...approved];
     const q = query.trim().toLowerCase();
-    return combined.filter(
+    const filtered = combined.filter(
       (l) => !q || l.title.toLowerCase().includes(q) || l.sellerName.toLowerCase().includes(q)
     );
-  }, [active, pending, approved, query]);
+    const sorted = [...filtered];
+    if (sort === "price_asc") sorted.sort((a, b) => a.price - b.price);
+    else if (sort === "price_desc") sorted.sort((a, b) => b.price - a.price);
+    else if (sort === "oldest") sorted.sort((a, b) => a.postedAt.localeCompare(b.postedAt));
+    else if (sort === "popular") sorted.sort((a, b) => b.views - a.views);
+    else sorted.sort((a, b) => b.postedAt.localeCompare(a.postedAt));
+    return sorted;
+  }, [active, pending, approved, query, sort]);
 
   useEffect(() => { setPage(1); }, [active, query]);
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   const paged = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const reloadAll = () => {
+    pendingResource.reload();
+    approvedResource.reload();
+  };
 
   const doDecide = async () => {
     if (!confirm) return;
     const { listing, decision } = confirm;
     setBusyId(listing.id);
     try {
-      await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}/${decision}`, { method: "PATCH" });
-      toast.success(decision === "approve" ? "Listing approved." : "Listing rejected.");
+      if (decision === "delete") {
+        await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}`, { method: "DELETE" });
+        toast.success("Inappropriate listing removed.");
+      } else {
+        await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}/${decision}`, { method: "PATCH" });
+        toast.success(decision === "approve" ? "Listing approved." : "Listing rejected.");
+      }
       setConfirm(null);
-      pendingResource.reload();
-      approvedResource.reload();
+      reloadAll();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unable to update listing.");
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const doFeature = async (listing: Listing) => {
+    setBusyId(listing.id);
+    try {
+      await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}/feature`, {
+        method: "PATCH",
+        body: { isFeatured: !listing.isFeatured, status: "approved" },
+      });
+      toast.success(listing.isFeatured ? "Listing unfeatured." : "Listing featured.");
+      reloadAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to update featured status.");
     } finally {
       setBusyId("");
     }
@@ -104,14 +137,28 @@ export default function AdminListingsPage() {
             </button>
           ))}
         </div>
-        <div className="relative w-full lg:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search listings..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-          />
+        <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
+          <select
+            aria-label="Sort listings"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-emerald-500"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="price_asc">Price: low to high</option>
+            <option value="price_desc">Price: high to low</option>
+            <option value="popular">Most viewed</option>
+          </select>
+          <div className="relative w-full lg:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search listings..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            />
+          </div>
         </div>
       </div>
 
@@ -160,9 +207,32 @@ export default function AdminListingsPage() {
                     </button>
                   </>
                 ) : (
-                  <Link href={`/listings/${listing.id}`} className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
-                    View listing
-                  </Link>
+                  <>
+                    <button
+                      disabled={busyId === listing.id}
+                      onClick={() => void doFeature(listing)}
+                      title={listing.isFeatured ? "Unfeature listing" : "Feature listing"}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
+                        listing.isFeatured
+                          ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {listing.isFeatured ? <StarOff className="h-3.5 w-3.5" /> : <Star className="h-3.5 w-3.5" />}
+                      {listing.isFeatured ? "Unfeature" : "Feature"}
+                    </button>
+                    <button
+                      disabled={busyId === listing.id}
+                      onClick={() => setConfirm({ listing, decision: "delete" })}
+                      title="Remove inappropriate listing"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove
+                    </button>
+                    <Link href={`/listings/${listing.id}`} className="rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                      View
+                    </Link>
+                  </>
                 )}
               </div>
             </div>
@@ -188,10 +258,10 @@ export default function AdminListingsPage() {
 
       <ConfirmDialog
         open={!!confirm}
-        title={confirm?.decision === "approve" ? "Approve this listing?" : "Reject this listing?"}
-        description={confirm ? `"${confirm.listing.title}" will be ${confirm.decision === "approve" ? "published to the public marketplace" : "removed from the approval queue"}.` : undefined}
-        confirmLabel={confirm?.decision === "approve" ? "Approve listing" : "Reject listing"}
-        danger={confirm?.decision === "reject"}
+        title={confirm?.decision === "approve" ? "Approve this listing?" : confirm?.decision === "delete" ? "Remove this listing?" : "Reject this listing?"}
+        description={confirm ? `"${confirm.listing.title}" will be ${confirm.decision === "approve" ? "published to the public marketplace" : confirm.decision === "delete" ? "removed from the marketplace as inappropriate" : "removed from the approval queue"}.` : undefined}
+        confirmLabel={confirm?.decision === "approve" ? "Approve listing" : confirm?.decision === "delete" ? "Remove listing" : "Reject listing"}
+        danger={confirm?.decision === "reject" || confirm?.decision === "delete"}
         busy={!!busyId}
         onCancel={() => !busyId && setConfirm(null)}
         onConfirm={doDecide}
