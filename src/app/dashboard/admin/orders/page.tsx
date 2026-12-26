@@ -1,13 +1,12 @@
 ﻿"use client";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { Search, Package, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { Search, Package, ChevronLeft, ChevronRight, RotateCcw, X } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
-import { loadAdminOrders, loadAdminPayments } from "@/lib/api-loaders";
+import { loadAdminOrders, loadAdminPayments, loadOrder } from "@/lib/api-loaders";
 import { formatBDT, formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
 import type { Order, Payment } from "@/lib/types";
@@ -24,6 +23,10 @@ export default function AdminOrdersPage() {
   const [page, setPage] = useState(1);
   const [confirmRefund, setConfirmRefund] = useState<{ order: Order; payment: Payment } | null>(null);
   const [refunding, setRefunding] = useState(false);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [viewOrder, setViewOrder] = useState<Order | null>(null);
+  const [viewLoading, setViewLoading] = useState(false);
+  const [viewError, setViewError] = useState("");
   const resource = useApiResource(
     (signal) => loadAdminOrders({
       status: status === "all" ? undefined : status,
@@ -61,6 +64,22 @@ export default function AdminOrdersPage() {
       toast.error(err instanceof Error ? err.message : "Unable to refund payment.");
     } finally {
       setRefunding(false);
+    }
+  };
+
+  const openOrder = async (id: string) => {
+    setViewId(id);
+    setViewOrder(null);
+    setViewError("");
+    setViewLoading(true);
+    try {
+      const order = await loadOrder(id);
+      if (!order) throw new Error("Order not found.");
+      setViewOrder(order);
+    } catch (err) {
+      setViewError(err instanceof Error ? err.message : "Unable to load order.");
+    } finally {
+      setViewLoading(false);
     }
   };
   const items = useMemo(() => {
@@ -112,7 +131,7 @@ export default function AdminOrdersPage() {
                       {o.paymentStatus === "paid" && o.status !== "refunded" && (
                         <button onClick={() => void startRefund(o)} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"><RotateCcw className="h-3.5 w-3.5" /> Refund</button>
                       )}
-                      <Link href={`/dashboard/user/orders/${o.id}`} className="text-sm font-semibold text-emerald-700 hover:text-emerald-800">View</Link>
+                      <button onClick={() => void openOrder(o.id)} className="text-sm font-semibold text-emerald-700 hover:text-emerald-800">View</button>
                     </div>
                   </td>
                 </tr>
@@ -141,6 +160,48 @@ export default function AdminOrdersPage() {
         onCancel={() => !refunding && setConfirmRefund(null)}
         onConfirm={doRefund}
       />
+
+      {viewId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <div>
+                <p className="text-lg font-semibold text-slate-900">Order details</p>
+                <p className="text-xs text-slate-500">Admin view (GET /orders/:id)</p>
+              </div>
+              <button onClick={() => { setViewId(null); setViewOrder(null); setViewError(""); }} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="max-h-[70vh] overflow-y-auto p-5">
+              {viewLoading && <LoadingState label="Loading order..." />}
+              {viewError && <ErrorState message={viewError} onRetry={() => void openOrder(viewId)} />}
+              {viewOrder && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-slate-900">{viewOrder.listingTitle}</p>
+                      <p className="text-xs text-slate-500">Order ID: {viewOrder.id}</p>
+                      <p className="mt-1 text-xs text-slate-500">Placed {formatDate(viewOrder.date)}</p>
+                    </div>
+                    <div className="flex items-center gap-2"><StatusBadge status={viewOrder.status} /><StatusBadge status={viewOrder.paymentStatus} /></div>
+                  </div>
+                  <div className="grid gap-3 text-sm sm:grid-cols-2">
+                    <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-500">Buyer</p><p className="font-medium text-slate-900">{viewOrder.buyerName}</p>{viewOrder.buyerEmail && <p className="text-xs text-slate-500">{viewOrder.buyerEmail}</p>}</div>
+                    <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-500">Seller</p><p className="font-medium text-slate-900">{viewOrder.sellerName}</p></div>
+                    <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-500">Amount</p><p className="font-semibold text-slate-900">{formatBDT(viewOrder.amount)}</p></div>
+                    <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-500">Listing ID</p><p className="font-medium text-slate-900 break-all">{viewOrder.listingId || "—"}</p></div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <p className="text-sm font-semibold text-slate-900">Shipping address</p>
+                    <p className="mt-2 text-sm text-slate-700">{viewOrder.shippingAddress?.fullName || "—"}</p>
+                    <p className="text-sm text-slate-600">{viewOrder.shippingAddress?.phone || ""}</p>
+                    <p className="text-sm text-slate-600">{[viewOrder.shippingAddress?.addressLine, viewOrder.shippingAddress?.city, viewOrder.shippingAddress?.postalCode, viewOrder.shippingAddress?.country].filter(Boolean).join(", ") || "—"}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -36,6 +36,13 @@ export function NotificationBell() {
     try { await apiFetch("/api/v1/notifications/read-all", { method: "PATCH" }); setItems((l) => l.map((n) => ({ ...n, isRead: true }))); setUnread(0); } catch {}
   };
 
+  const resolveHref = (n: { type: string; entityId?: string; href?: string }) => {
+    if (n.type === "order" && n.entityId) {
+      return session.role === "seller" ? "/dashboard/seller/sales" : `/dashboard/user/orders/${n.entityId}`;
+    }
+    return n.href;
+  };
+
   const markOne = async (id: string, href?: string) => {
     try { await apiFetch(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH" }); } catch {}
     setItems((l) => l.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
@@ -59,7 +66,7 @@ export function NotificationBell() {
           <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
             {items.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-500">You&apos;re all caught up.</p>}
             {items.map((n) => (
-              <button key={n.id} onClick={() => void markOne(n.id, n.href)} className={`block w-full px-4 py-3 text-left hover:bg-slate-50 ${n.isRead ? "bg-white" : "bg-emerald-50/50"}`}>
+              <button key={n.id} onClick={() => void markOne(n.id, resolveHref(n))} className={`block w-full px-4 py-3 text-left hover:bg-slate-50 ${n.isRead ? "bg-white" : "bg-emerald-50/50"}`}>
                 <div className="flex items-start gap-2.5">
                   {!n.isRead && <span className="mt-1.5 h-2 w-2 flex-none rounded-full bg-emerald-500" />}
                   <div className="min-w-0 flex-1">
