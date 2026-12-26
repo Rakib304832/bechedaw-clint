@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CreditCard, ReceiptText, ShieldCheck, Truck, PackageCheck, XCircle } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiFetch } from "@/lib/api";
 import { loadOrder } from "@/lib/api-loaders";
 import { formatBDT, formatDate } from "@/lib/format";
@@ -19,19 +20,21 @@ export default function BuyerOrderDetailsPage() {
   const toast = useToast();
   const resource = useApiResource((signal) => loadOrder(id, signal), [id]);
   const order = resource.data;
-  const [paying, setPaying] = useState<"sslcommerz" | "stripe" | "">("");
+  const [paying, setPaying] = useState(false);
+  const [busyAction, setBusyAction] = useState<"" | "cancel" | "deliver">("");
+  const [confirmAction, setConfirmAction] = useState<"" | "cancel" | "deliver">("");
   const [error, setError] = useState("");
   const [paymentHint, setPaymentHint] = useState("");
-  const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-  const cardElementRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { void sp; }, [sp]);
 
-  const canPay = !!order && order.paymentStatus !== "paid" && order.paymentStatus !== "refunded" && order.status !== "cancelled" && order.status !== "refunded";
+  const canPay = !!order && order.paymentStatus === "unpaid" && order.status === "pending";
+  const canCancel = !!order && order.paymentStatus === "unpaid" && order.status === "pending";
+  const canMarkDelivered = !!order && order.status === "shipped";
 
   const paySSL = async () => {
     if (!order || paying) return;
-    setPaying("sslcommerz"); setError(""); setPaymentHint("");
+    setPaying(true); setError(""); setPaymentHint("");
     try {
       const data = await apiFetch<{ gatewayUrl?: string }>(`/api/v1/payments/sslcommerz/initiate`, { method: "POST", body: { orderId: order.id } });
       if (!data.gatewayUrl) throw new Error("Payment gateway URL was not returned.");
@@ -42,38 +45,28 @@ export default function BuyerOrderDetailsPage() {
       setPaymentHint(
         msg.toLowerCase().includes("credential") || msg.toLowerCase().includes("not configured")
           ? "This is a gateway configuration issue on the server, not your card. The administrator needs valid SSLCommerz credentials."
-          : "No charge was made. You can try again or choose another payment method."
+          : "No charge was made. You can try again."
       );
       toast.error(msg);
-      setPaying("");
+      setPaying(false);
       resource.reload();
     }
   };
 
-  const payStripe = async () => {
-    if (!order || paying || !stripeKey) return;
-    const { loadStripe } = await import("@stripe/stripe-js");
-    const stripe = await loadStripe(stripeKey);
-    if (!stripe) { setError("Unable to load Stripe.js."); return; }
-    const holder = cardElementRef.current;
-    if (!holder) { setError("Stripe card form is unavailable."); return; }
-    const elements = stripe.elements();
-    const card = elements.create("card");
-    card.mount(holder);
-    setPaying("stripe"); setError(""); setPaymentHint("");
+  const runStatusAction = async () => {
+    if (!order || !confirmAction) return;
+    const nextStatus = confirmAction === "cancel" ? "cancelled" : "delivered";
+    setBusyAction(confirmAction);
     try {
-      const data = await apiFetch<{ clientSecret?: string }>(`/api/v1/payments/stripe/initiate`, { method: "POST", body: { orderId: order.id } });
-      if (!data.clientSecret) throw new Error("Stripe client secret was not returned.");
-      const result = await stripe.confirmCardPayment(data.clientSecret, { payment_method: { card } });
-      if (result.error) throw new Error(result.error.message || "Card payment failed.");
-      toast.success("Payment confirmed.");
-      card.destroy();
+      await apiFetch(`/api/v1/orders/${encodeURIComponent(order.id)}/status`, { method: "PATCH", body: { status: nextStatus } });
+      toast.success(confirmAction === "cancel" ? "Order cancelled." : "Order marked as delivered.");
+      setConfirmAction("");
       resource.reload();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Unable to start Stripe payment.";
-      setError(msg); toast.error(msg);
-      card.destroy();
-    } finally { setPaying(""); }
+      toast.error(err instanceof Error ? err.message : "Unable to update order.");
+    } finally {
+      setBusyAction("");
+    }
   };
 
   return (
@@ -124,7 +117,7 @@ export default function BuyerOrderDetailsPage() {
               <div className="mt-4 space-y-3 text-sm">
                 {[
                   { label: "Order placed", done: true, icon: ReceiptText },
-                  { label: "Payment confirmed", done: order.paymentStatus === "paid", icon: CreditCard },
+                  { label: "Payment confirmed", done: order.paymentStatus === "paid" || ["confirmed", "shipped", "delivered"].includes(order.status), icon: CreditCard },
                   { label: "Confirmed by seller", done: ["confirmed", "shipped", "delivered"].includes(order.status), icon: ShieldCheck },
                   { label: "Shipped", done: ["shipped", "delivered"].includes(order.status), icon: Truck },
                   { label: "Delivered", done: order.status === "delivered", icon: PackageCheck },
@@ -139,7 +132,7 @@ export default function BuyerOrderDetailsPage() {
           <div className="space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="font-semibold text-slate-900">Payment</h2>
-              <p className="mt-2 text-sm text-slate-600">Pay securely through the backend-verified payment flow.</p>
+              <p className="mt-2 text-sm text-slate-600">Pay securely through the backend-verified SSLCommerz flow.</p>
               <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm">
                 <div className="flex justify-between"><span className="text-slate-500">Amount</span><span className="font-semibold text-slate-900">{formatBDT(order.amount)}</span></div>
                 <div className="mt-2 flex justify-between"><span className="text-slate-500">Payment status</span><StatusBadge status={order.paymentStatus} /></div>
@@ -148,24 +141,29 @@ export default function BuyerOrderDetailsPage() {
                 <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
                   <p>{error}</p>
                   {paymentHint && <p className="mt-1 text-xs text-rose-600">{paymentHint}</p>}
-                  <button onClick={() => void paySSL()} disabled={!!paying} className="mt-2 text-xs font-semibold text-rose-800 underline hover:text-rose-900 disabled:opacity-50">Retry SSLCommerz</button>
+                  <button onClick={() => void paySSL()} disabled={paying} className="mt-2 text-xs font-semibold text-rose-800 underline hover:text-rose-900 disabled:opacity-50">Retry payment</button>
                 </div>
               )}
               {canPay ? (
                 <div className="mt-4 space-y-3">
-                  <button onClick={() => void paySSL()} disabled={!!paying} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"><CreditCard className="h-4 w-4" /> {paying === "sslcommerz" ? "Redirecting..." : "Pay with SSLCommerz"}</button>
-                  {stripeKey && (
-                    <div className="space-y-2 rounded-xl border border-slate-200 p-3">
-                      <div ref={cardElementRef} className="rounded-lg border border-slate-200 bg-white px-3 py-2" />
-                      <button onClick={() => void payStripe()} disabled={!!paying} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"><CreditCard className="h-4 w-4" /> {paying === "stripe" ? "Processing..." : "Pay with Stripe"}</button>
-                    </div>
-                  )}
-                  <p className="text-[11px] leading-5 text-slate-500">SSLCommerz redirects to a secure hosted gateway and verifies payment on the server. {!stripeKey && "Stripe is available when NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is configured."}</p>
+                  <button onClick={() => void paySSL()} disabled={paying} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"><CreditCard className="h-4 w-4" /> {paying ? "Redirecting..." : "Pay with SSLCommerz"}</button>
+                  <p className="text-[11px] leading-5 text-slate-500">You will be redirected to SSLCommerz. The server verifies the payment before confirming the order.</p>
                 </div>
               ) : (
                 <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{order.paymentStatus === "paid" ? "This order is paid." : "Payment is not available for this order status."}</div>
               )}
             </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 className="font-semibold text-slate-900">Order actions</h2>
+              <p className="mt-2 text-sm text-slate-600">Actions follow the order rules: only unpaid pending orders can be cancelled; delivered can be marked after shipping.</p>
+              <div className="mt-4 space-y-2">
+                {canMarkDelivered && <button onClick={() => setConfirmAction("deliver")} disabled={!!busyAction} className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60">Mark as delivered</button>}
+                {canCancel && <button onClick={() => setConfirmAction("cancel")} disabled={!!busyAction} className="w-full rounded-xl border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60">Cancel order</button>}
+                {!canMarkDelivered && !canCancel && <p className="text-sm text-slate-500">No buyer actions available for this order.</p>}
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="font-semibold text-slate-900">Need help?</h2>
               <p className="mt-2 text-sm text-slate-600">If there is an issue with this order, contact support.</p>
@@ -174,6 +172,26 @@ export default function BuyerOrderDetailsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmAction === "cancel"}
+        title="Cancel this order?"
+        description="This cancels an unpaid pending order. The listing will become available again."
+        confirmLabel="Cancel order"
+        danger
+        busy={busyAction === "cancel"}
+        onCancel={() => !busyAction && setConfirmAction("")}
+        onConfirm={() => void runStatusAction()}
+      />
+      <ConfirmDialog
+        open={confirmAction === "deliver"}
+        title="Mark this order as delivered?"
+        description="Confirm only if you have received the item."
+        confirmLabel="Mark delivered"
+        busy={busyAction === "deliver"}
+        onCancel={() => !busyAction && setConfirmAction("")}
+        onConfirm={() => void runStatusAction()}
+      />
     </div>
   );
 }

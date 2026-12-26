@@ -4,24 +4,31 @@ import Link from "next/link";
 import { Search, ReceiptText } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiFetch } from "@/lib/api";
 import { loadSellerOrders } from "@/lib/api-loaders";
 import { formatBDT, formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
 import { useToast } from "@/components/ui/toast";
+import type { Order } from "@/lib/types";
 
 const statuses = ["all", "pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
-const nextStatus: Record<string, string[]> = {
-  pending: ["confirmed", "cancelled"],
-  confirmed: ["shipped", "cancelled"],
-  shipped: ["delivered"],
-};
+
+function allowedNext(o: Order): string[] {
+  // Contract: pending->confirmed happens ONLY after server-side payment verification.
+  // unpaid pending -> cancelled (seller/buyer/admin). confirmed -> shipped (seller). shipped -> delivered (buyer or seller).
+  if (o.status === "pending" && o.paymentStatus === "unpaid") return ["cancelled"];
+  if (o.status === "confirmed") return ["shipped"];
+  if (o.status === "shipped") return ["delivered"];
+  return [];
+}
 
 export default function SellerSalesPage() {
   const toast = useToast();
   const [status, setStatus] = useState<(typeof statuses)[number]>("all");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState<Order | null>(null);
   const resource = useApiResource((signal) => loadSellerOrders(status === "all" ? {} : { status }, signal), [status]);
   const items = useMemo(() => {
     const all = resource.data?.items || [];
@@ -68,10 +75,16 @@ export default function SellerSalesPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link href={`/listings/${o.listingId}`} className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">View listing</Link>
-                {(nextStatus[o.status] || []).map((ns) => (
-                  <button key={ns} disabled={!!busy} onClick={() => void update(o.id, ns)} className={`rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-50 ${ns==="cancelled"?"border border-rose-200 text-rose-700 hover:bg-rose-50":"bg-slate-900 text-white hover:bg-slate-800"}`}>
-                    {busy===o.id+ns?"Updating...":`Mark ${ns}`}
-                  </button>
+                {allowedNext(o).map((ns) => (
+                  ns === "cancelled" ? (
+                    <button key={ns} disabled={!!busy} onClick={() => setConfirmCancel(o)} className="rounded-full border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+                      Cancel order
+                    </button>
+                  ) : (
+                    <button key={ns} disabled={!!busy} onClick={() => void update(o.id, ns)} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+                      {busy===o.id+ns?"Updating...":`Mark ${ns}`}
+                    </button>
+                  )
                 ))}
               </div>
             </div>
@@ -81,6 +94,17 @@ export default function SellerSalesPage() {
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center"><ReceiptText className="mx-auto h-10 w-10 text-slate-300" /><p className="mt-4 text-lg font-semibold text-slate-900">No sales found</p><p className="mt-2 text-sm text-slate-600">Orders for your listings will appear here.</p></div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={!!confirmCancel}
+        title="Cancel this order?"
+        description={confirmCancel ? `Cancel \"${confirmCancel.listingTitle}\" for ${confirmCancel.buyerName}? This is only allowed for unpaid pending orders.` : undefined}
+        confirmLabel="Cancel order"
+        danger
+        busy={!!confirmCancel && busy === confirmCancel.id + "cancelled"}
+        onCancel={() => !busy && setConfirmCancel(null)}
+        onConfirm={() => { if (confirmCancel) void update(confirmCancel.id, "cancelled").then(() => setConfirmCancel(null)); }}
+      />
     </div>
   );
 }
