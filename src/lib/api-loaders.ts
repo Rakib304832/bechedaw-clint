@@ -88,10 +88,25 @@ export async function loadMyListings(
   return { items: (data.items || []).map(adaptListing), pagination: data.pagination };
 }
 
+export async function loadAdminListings(
+  query: ListingQuery = {},
+  signal?: AbortSignal
+): Promise<Paginated<Listing>> {
+  const qs = queryString({
+    status: query.status,
+    search: query.search,
+    sort: query.sort,
+    page: query.page,
+    limit: query.limit,
+  });
+  const data = await apiFetch<Paginated<RawListing>>(`/api/v1/listings/admin/all${qs}`, { signal });
+  return { items: (data.items || []).map(adaptListing), pagination: data.pagination };
+}
+
 export async function loadPendingListings(signal?: AbortSignal): Promise<Listing[]> {
-  const data = await apiFetch<RawListing[] | Paginated<RawListing>>("/api/v1/listings/admin/pending", { signal });
-  const items = Array.isArray(data) ? data : data.items || [];
-  return items.map(adaptListing);
+  // Legacy helper kept for compatibility; admin listings page uses loadAdminListings.
+  const data = await loadAdminListings({ status: "pending", limit: 50 }, signal);
+  return data.items;
 }
 
 export interface OrderQuery {
@@ -247,8 +262,10 @@ export async function loadNotifications(query: { page?: number; limit?: number }
 }
 
 export async function loadWishlist(signal?: AbortSignal): Promise<Listing[]> {
-  const raw = await apiFetch<RawListing[]>(`/api/v1/users/me/wishlist`, { signal });
-  return (raw || []).map(adaptListing);
+  // Contract: GET /users/me/wishlist -> { items: Listing[] } (not a bare array).
+  const data = await apiFetch<{ items?: RawListing[] } | RawListing[]>(`/api/v1/users/me/wishlist`, { signal });
+  const items = Array.isArray(data) ? data : data.items || [];
+  return items.map(adaptListing);
 }
 
 export async function loadMyProfile(signal?: AbortSignal): Promise<RawUser> {

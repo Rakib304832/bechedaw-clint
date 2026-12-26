@@ -109,6 +109,7 @@ export function ListingDetailClient({ id }: { id: string }) {
   const [actionError, setActionError] = useState("");
   const [orderOpen, setOrderOpen] = useState(false);
   const [ordering, setOrdering] = useState(false);
+  const [formError, setFormError] = useState("");
   const [shipping, setShipping] = useState({
     fullName: "",
     phone: "",
@@ -177,19 +178,35 @@ export function ListingDetailClient({ id }: { id: string }) {
       router.push("/login");
       return;
     }
+    const fullName = shipping.fullName.trim();
+    const phone = shipping.phone.trim();
+    const addressLine = shipping.addressLine.trim();
+    const city = shipping.city.trim();
+    const postalCode = shipping.postalCode.trim();
+    const fieldError =
+      fullName.length < 2 || fullName.length > 120 ? "Full name must be 2-120 characters." :
+      phone.length < 6 || phone.length > 30 ? "Phone must be 6-30 characters." :
+      addressLine.length < 5 || addressLine.length > 300 ? "Address line must be 5-300 characters." :
+      city.length < 2 || city.length > 100 ? "City must be 2-100 characters." :
+      "";
+    if (fieldError) {
+      setFormError(fieldError);
+      return;
+    }
     setOrdering(true);
     setActionError("");
+    setFormError("");
     try {
       const order = await apiFetch<{ _id?: string; id?: string }>("/api/v1/orders", {
         method: "POST",
         body: {
           listingId: listing.id,
           shippingAddress: {
-            fullName: shipping.fullName.trim(),
-            phone: shipping.phone.trim(),
-            addressLine: shipping.addressLine.trim(),
-            city: shipping.city.trim(),
-            postalCode: shipping.postalCode.trim(),
+            fullName,
+            phone,
+            addressLine,
+            city,
+            ...(postalCode ? { postalCode } : {}),
             country: "Bangladesh",
           },
         },
@@ -221,6 +238,7 @@ export function ListingDetailClient({ id }: { id: string }) {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unable to place order.";
       setActionError(msg);
+      setFormError(msg);
       toast.error(msg);
     } finally {
       setOrdering(false);
@@ -348,20 +366,30 @@ export function ListingDetailClient({ id }: { id: string }) {
           <form onSubmit={placeOrder} className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold text-slate-900">Place order</h2>
-              <button type="button" onClick={() => setOrderOpen(false)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={() => { setOrderOpen(false); setFormError(""); }} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
             </div>
-            <p className="text-sm text-slate-600">{listing.title} Â· {formatBDT(listing.price)}</p>
-            {(["fullName", "phone", "addressLine", "city", "postalCode"] as const).map((field) => (
+            <p className="text-sm text-slate-600">{listing.title} · {formatBDT(listing.price)}</p>
+            {([
+              { field: "fullName", label: "Full name", minLength: 2, maxLength: 120, required: true },
+              { field: "phone", label: "Phone", minLength: 6, maxLength: 30, required: true },
+              { field: "addressLine", label: "Address line", minLength: 5, maxLength: 300, required: true },
+              { field: "city", label: "City", minLength: 2, maxLength: 100, required: true },
+              { field: "postalCode", label: "Postal code (optional)", minLength: undefined, maxLength: 20, required: false },
+            ] as const).map(({ field, label, minLength, maxLength, required }) => (
               <div key={field}>
-                <label className="mb-1 block text-xs font-semibold capitalize text-slate-700">{field.replace(/([A-Z])/g, " $1")}</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">{label}</label>
                 <input
-                  required={field !== "postalCode"}
+                  required={required}
+                  minLength={minLength}
+                  maxLength={maxLength}
                   value={shipping[field]}
-                  onChange={(e) => setShipping((s) => ({ ...s, [field]: e.target.value }))}
+                  onChange={(e) => { setShipping((s) => ({ ...s, [field]: e.target.value })); setFormError(""); }}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
                 />
+                {field === "addressLine" && <p className="mt-1 text-[11px] text-slate-500">Minimum 5 characters.</p>}
               </div>
             ))}
+            {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p>}
             <button disabled={ordering} type="submit" className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
               {ordering ? "Placing order..." : "Confirm order & pay"}
             </button>

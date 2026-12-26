@@ -40,7 +40,7 @@ export function CreateListingForm() {
   const [categoryId, setCategoryId] = useState("");
   const [condition, setCondition] = useState("like-new");
   const [location, setLocation] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const [imageUrls, setImageUrls] = useState<string[]>([""]);
   const [status, setStatus] = useState<"idle" | "loading" | "submitted">("idle");
   const [error, setError] = useState("");
 
@@ -49,7 +49,7 @@ export function CreateListingForm() {
   const reset = () => {
     setStatus("idle");
     setTitle(""); setDescription(""); setPrice(""); setCategoryId("");
-    setLocation(""); setImageUrl(""); setCondition("like-new");
+    setLocation(""); setImageUrls([""]); setCondition("like-new");
   };
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -67,6 +67,15 @@ export function CreateListingForm() {
       setError("Categories are still loading. Try again in a moment.");
       return;
     }
+    const cleanedImages = imageUrls.map((u) => u.trim()).filter(Boolean);
+    if (cleanedImages.length < 1 || cleanedImages.length > 10) {
+      setError("Please provide 1 to 10 image URLs.");
+      return;
+    }
+    if (cleanedImages.some((u) => { try { return new URL(u).protocol !== "https:"; } catch { return true; } })) {
+      setError("Every image URL must be a valid https URL.");
+      return;
+    }
     setStatus("loading");
     try {
       await apiFetch("/api/v1/listings", {
@@ -78,7 +87,7 @@ export function CreateListingForm() {
           categoryId: selectedCategory,
           condition,
           location: location.trim(),
-          images: imageUrl.trim() ? [imageUrl.trim()] : [],
+          images: cleanedImages,
         },
       });
       setStatus("submitted");
@@ -217,26 +226,29 @@ export function CreateListingForm() {
             </div>
 
             <div>
-              <label htmlFor="imageUrl" className="block text-sm font-medium text-slate-800">Photo URL <span className="font-normal text-slate-400">optional</span></label>
-              <div className="relative mt-2">
-                <ImagePlus className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="imageUrl"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://example.com/photo.jpg"
-                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                />
+              <div className="flex items-center justify-between gap-3">
+                <label className="block text-sm font-medium text-slate-800">Photo URLs (https, 1-10) *</label>
+                <button type="button" onClick={() => setImageUrls((u) => (u.length < 10 ? [...u, ""] : u))} className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 disabled:opacity-50" disabled={imageUrls.length >= 10}>+ Add image</button>
               </div>
-              {imageUrl && (
-                <div className="mt-3 flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={imageUrl} alt="Preview" className="h-16 w-16 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                  <button type="button" onClick={() => setImageUrl("")} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600">
-                    <X className="h-3.5 w-3.5" /> Remove
-                  </button>
-                </div>
-              )}
+              <div className="mt-2 space-y-2">
+                {imageUrls.map((url, i) => (
+                  <div key={i} className="relative">
+                    <ImagePlus className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={url}
+                      onChange={(e) => setImageUrls((arr) => arr.map((v, idx) => (idx === i ? e.target.value : v)))}
+                      placeholder="https://example.com/photo.jpg"
+                      className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-10 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                    />
+                    {imageUrls.length > 1 && (
+                      <button type="button" onClick={() => setImageUrls((arr) => arr.filter((_, idx) => idx !== i))} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600" aria-label="Remove image">
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Provide at least 1 direct https image URL (max 10).</p>
             </div>
 
             {categoriesResource.error && (

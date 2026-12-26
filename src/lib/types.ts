@@ -2,6 +2,7 @@
 
 export type ListingStatus = "pending" | "approved" | "rejected" | "sold" | "active";
 export type Condition = "New" | "Like New" | "Used" | "Refurbished";
+export type ConditionRaw = "new" | "like-new" | "used" | "refurbished";
 export type OrderStatus = "pending" | "confirmed" | "shipped" | "delivered" | "cancelled" | "refunded";
 
 export interface Category {
@@ -23,6 +24,7 @@ export interface Listing {
   category: string;
   categoryId: string;
   condition: Condition;
+  conditionRaw: ConditionRaw;
   location: string;
   sellerName: string;
   sellerRating: number;

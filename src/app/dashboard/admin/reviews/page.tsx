@@ -43,7 +43,13 @@ export default function AdminReviewsPage() {
 
   const doDelete = async () => {
     if (!deleteId) return; setBusy(true);
-    try { await apiFetch(`/api/v1/reviews/${encodeURIComponent(deleteId)}`, { method: "DELETE" }); toast.success("Review deleted."); setDeleteId(null); resource.reload(); }
+    try {
+      // Contract: DELETE /reviews/admin/:id (admin)
+      await apiFetch(`/api/v1/reviews/admin/${encodeURIComponent(deleteId)}`, { method: "DELETE" });
+      toast.success("Review deleted.");
+      setDeleteId(null);
+      resource.reload();
+    }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete review."); }
     finally { setBusy(false); }
   };

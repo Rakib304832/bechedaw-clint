@@ -27,6 +27,9 @@ export interface AuthUser {
   sellerStatus?: SellerStatus;
   isBanned?: boolean;
   emailVerified?: boolean;
+  phone?: string;
+  shippingAddress?: string;
+  address?: string; // legacy alias kept for backward compat
   businessName?: string;
   businessDescription?: string;
   image?: string | null;
@@ -164,9 +167,16 @@ export async function refreshSession(): Promise<AuthSession | null> {
     const session = sessionFromUser(user, token);
     saveSession(session);
     return session;
-  } catch {
-    clearSession();
-    return null;
+  } catch (err) {
+    // Only clear the session when the server definitively rejects the token (401/403).
+    // Network errors, 429, or 5xx should keep the local session so a transient outage
+    // doesn't log the user out (contract task 13).
+    const status = (err as { status?: number } | null)?.status;
+    if (status === 401 || status === 403) {
+      clearSession();
+      return null;
+    }
+    return getSession();
   }
 }
 

@@ -11,21 +11,35 @@ import { ensureVerifiedSession } from "@/lib/auth";
 export default function SellerProfilePage() {
   const toast = useToast();
   const resource = useApiResource((signal) => loadMyProfile(signal), []);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", image: "", businessName: "", businessDescription: "" });
+  // Contract: profile uses shippingAddress and avatar (https URL). Keep legacy read fallbacks.
+  const [form, setForm] = useState({ name: "", phone: "", shippingAddress: "", avatar: "", businessName: "", businessDescription: "" });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const p = resource.data as Record<string, unknown> | null;
     if (p) setForm({
-      name: String(p.name || ""), phone: String(p.phone || ""), address: String(p.address || ""), image: String(p.image || ""),
-      businessName: String(p.businessName || ""), businessDescription: String(p.businessDescription || ""),
+      name: String(p.name || ""),
+      phone: String(p.phone || ""),
+      shippingAddress: String(p.shippingAddress || p.address || ""),
+      avatar: String(p.avatar || p.image || ""),
+      businessName: String(p.businessName || ""),
+      businessDescription: String(p.businessDescription || ""),
     });
   }, [resource.data]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true);
     try {
-      await apiFetch("/api/v1/users/me/profile", { method: "PATCH", body: form });
+      const body: Record<string, string> = {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        shippingAddress: form.shippingAddress.trim(),
+        businessName: form.businessName.trim(),
+        businessDescription: form.businessDescription.trim(),
+      };
+      const avatar = form.avatar.trim();
+      if (avatar) body.avatar = avatar; // omit when empty per contract
+      await apiFetch("/api/v1/users/me/profile", { method: "PATCH", body });
       await ensureVerifiedSession();
       toast.success("Seller profile updated.");
       resource.reload();
@@ -47,8 +61,8 @@ export default function SellerProfilePage() {
         </div>
         <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business name</label><input value={form.businessName} onChange={(e)=>setForm(s=>({...s,businessName:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
         <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business description</label><textarea rows={4} value={form.businessDescription} onChange={(e)=>setForm(s=>({...s,businessDescription:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
-        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Address</label><input value={form.address} onChange={(e)=>setForm(s=>({...s,address:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
-        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Image URL</label><input value={form.image} onChange={(e)=>setForm(s=>({...s,image:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Shipping address</label><textarea rows={3} value={form.shippingAddress} onChange={(e)=>setForm(s=>({...s,shippingAddress:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+        <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Avatar URL (https)</label><input value={form.avatar} onChange={(e)=>setForm(s=>({...s,avatar:e.target.value}))} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
         <p className="text-xs text-slate-500">Email: {String(p?.email || "")} · Role: {String(p?.role || "")} · Seller status: {String(p?.sellerStatus || "n/a")}</p>
         <button disabled={busy} type="submit" className="rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60">{busy ? "Saving..." : "Save seller profile"}</button>
       </form>

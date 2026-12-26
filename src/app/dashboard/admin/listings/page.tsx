@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -6,54 +6,43 @@ import { ClipboardCheck, Check, X, Search, Eye, ChevronLeft, ChevronRight, Star,
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { apiFetch } from "@/lib/api";
-import { loadListings, loadPendingListings } from "@/lib/api-loaders";
+import { loadAdminListings } from "@/lib/api-loaders";
 import { formatBDT, formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Listing } from "@/lib/types";
 
-const tabs = ["Pending", "Approved", "All"] as const;
-const PAGE_SIZE = 8;
+const tabs = ["pending", "approved", "rejected", "sold", "all"] as const;
 
 export default function AdminListingsPage() {
   const toast = useToast();
-  const [active, setActive] = useState<(typeof tabs)[number]>("Pending");
+  const [status, setStatus] = useState<(typeof tabs)[number]>("pending");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState("");
   const [confirm, setConfirm] = useState<{ listing: Listing; decision: "approve" | "reject" | "delete" } | null>(null);
   const [sort, setSort] = useState("newest");
 
-  const pendingResource = useApiResource((signal) => loadPendingListings(signal), []);
-  const approvedResource = useApiResource((signal) => loadListings({ limit: 50, sort }, signal), [sort]);
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedQuery(query.trim()); setPage(1); }, 300);
+    return () => clearTimeout(t);
+  }, [query]);
+  useEffect(() => { setPage(1); }, [status, sort]);
 
-  const pending = useMemo(() => pendingResource.data || [], [pendingResource.data]);
-  const approved = useMemo(() => approvedResource.data?.items || [], [approvedResource.data]);
-  const items = useMemo(() => {
-    const combined =
-      active === "Pending" ? pending : active === "Approved" ? approved : [...pending, ...approved];
-    const q = query.trim().toLowerCase();
-    const filtered = combined.filter(
-      (l) => !q || l.title.toLowerCase().includes(q) || l.sellerName.toLowerCase().includes(q)
-    );
-    const sorted = [...filtered];
-    if (sort === "price_asc") sorted.sort((a, b) => a.price - b.price);
-    else if (sort === "price_desc") sorted.sort((a, b) => b.price - a.price);
-    else if (sort === "oldest") sorted.sort((a, b) => a.postedAt.localeCompare(b.postedAt));
-    else if (sort === "popular") sorted.sort((a, b) => b.views - a.views);
-    else sorted.sort((a, b) => b.postedAt.localeCompare(a.postedAt));
-    return sorted;
-  }, [active, pending, approved, query, sort]);
+  // Uses contract endpoint GET /listings/admin/all with server-side status/search/sort/pagination.
+  const resource = useApiResource(
+    (signal) => loadAdminListings({ status: status === "all" ? undefined : status, search: debouncedQuery || undefined, sort, page, limit: 10 }, signal),
+    [status, debouncedQuery, sort, page]
+  );
 
-  useEffect(() => { setPage(1); }, [active, query]);
-  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  const paged = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const items = resource.data?.items || [];
+  const pagination = resource.data?.pagination;
+  const total = pagination?.total ?? items.length;
+  const totalPages = pagination?.totalPages ?? 1;
 
-  const reloadAll = () => {
-    pendingResource.reload();
-    approvedResource.reload();
-  };
+  const reloadAll = () => { resource.reload(); };
 
   const doDecide = async () => {
     if (!confirm) return;
@@ -79,9 +68,10 @@ export default function AdminListingsPage() {
   const doFeature = async (listing: Listing) => {
     setBusyId(listing.id);
     try {
+      // Contract: PATCH /listings/:id/feature {isFeatured:boolean}
       await apiFetch(`/api/v1/listings/${encodeURIComponent(listing.id)}/feature`, {
         method: "PATCH",
-        body: { isFeatured: !listing.isFeatured, status: "approved" },
+        body: { isFeatured: !listing.isFeatured },
       });
       toast.success(listing.isFeatured ? "Listing unfeatured." : "Listing featured.");
       reloadAll();
@@ -92,43 +82,25 @@ export default function AdminListingsPage() {
     }
   };
 
-  const loading = pendingResource.loading || approvedResource.loading;
-  const error = pendingResource.error || approvedResource.error;
+  const loading = resource.loading;
+  const error = resource.error;
 
   return (
     <div>
       <PageHeader
         eyebrow="Admin dashboard"
         title="Listings"
-        description="Review submitted items before they appear in the marketplace."
+        description="Review and manage marketplace listings."
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-          <p className="text-sm text-amber-700">Needs review</p>
-          <p className="mt-2 text-2xl font-bold text-amber-900">{pending.length}</p>
-          <p className="mt-2 text-xs text-amber-700">Pending moderation queue</p>
-        </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-          <p className="text-sm text-emerald-700">Live listings</p>
-          <p className="mt-2 text-2xl font-bold text-emerald-900">{approved.length}</p>
-          <p className="mt-2 text-xs text-emerald-700">Visible to buyers</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Total shown</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{pending.length + approved.length}</p>
-          <p className="mt-2 text-xs text-slate-500">Pending and approved items</p>
-        </div>
-      </div>
-
-      <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mt-2 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="inline-flex flex-wrap gap-2">
           {tabs.map((t) => (
             <button
               key={t}
-              onClick={() => setActive(t)}
-              className={`rounded-full px-3.5 py-2 text-sm font-semibold transition ${
-                active === t
+              onClick={() => setStatus(t)}
+              className={`rounded-full px-3.5 py-2 text-sm font-semibold capitalize transition ${
+                status === t
                   ? "bg-slate-900 text-white"
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               }`}
@@ -163,11 +135,11 @@ export default function AdminListingsPage() {
       </div>
 
       {loading && <div className="mt-6"><LoadingState label="Loading listings..." /></div>}
-      {!loading && error && <div className="mt-6"><ErrorState message={error} onRetry={() => { pendingResource.reload(); approvedResource.reload(); }} /></div>}
+      {!loading && error && <div className="mt-6"><ErrorState message={error} onRetry={reloadAll} /></div>}
 
       <div className="mt-6 space-y-4">
-        {!loading && !error && paged.length > 0 ? (
-          paged.map((listing) => (
+        {!loading && !error && items.length > 0 ? (
+          items.map((listing) => (
             <div key={listing.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={listing.images[0]} alt="" className="h-20 w-20 flex-none rounded-xl object-cover" />
@@ -177,6 +149,7 @@ export default function AdminListingsPage() {
                     {listing.title}
                   </Link>
                   <StatusBadge status={listing.status} />
+                  {listing.isFeatured && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Featured</span>}
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
                   {listing.category} · {listing.condition} · {listing.location}
@@ -248,7 +221,7 @@ export default function AdminListingsPage() {
 
       {!loading && !error && totalPages > 1 && (
         <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
-          <p className="text-sm text-slate-500">Page {page} of {totalPages}</p>
+          <p className="text-sm text-slate-500">{total} listings · Page {pagination?.page ?? page} of {totalPages}</p>
           <div className="flex items-center gap-2">
             <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><ChevronLeft className="h-4 w-4" /> Prev</button>
             <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Next <ChevronRight className="h-4 w-4" /></button>
@@ -259,7 +232,7 @@ export default function AdminListingsPage() {
       <ConfirmDialog
         open={!!confirm}
         title={confirm?.decision === "approve" ? "Approve this listing?" : confirm?.decision === "delete" ? "Remove this listing?" : "Reject this listing?"}
-        description={confirm ? `"${confirm.listing.title}" will be ${confirm.decision === "approve" ? "published to the public marketplace" : confirm.decision === "delete" ? "removed from the marketplace as inappropriate" : "removed from the approval queue"}.` : undefined}
+        description={confirm ? `"${confirm.listing.title}" will be ${confirm.decision === "approve" ? "published to the public marketplace" : confirm.decision === "delete" ? "removed from the marketplace as inappropriate" : "rejected"}.` : undefined}
         confirmLabel={confirm?.decision === "approve" ? "Approve listing" : confirm?.decision === "delete" ? "Remove listing" : "Reject listing"}
         danger={confirm?.decision === "reject" || confirm?.decision === "delete"}
         busy={!!busyId}

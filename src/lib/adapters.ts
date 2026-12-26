@@ -6,6 +6,7 @@ import type {
   AppNotification,
   Category,
   Condition,
+  ConditionRaw,
   Listing,
   ListingStatus,
   Order,
@@ -136,6 +137,13 @@ export function adaptCondition(value?: string): Condition {
   return conditionLabels[(value || "").toLowerCase()] ?? "Used";
 }
 
+export function adaptConditionRaw(value?: string): ConditionRaw {
+  const v = (value || "").toLowerCase();
+  if (v === "new" || v === "like-new" || v === "used" || v === "refurbished") return v;
+  if (v === "like new") return "like-new";
+  return "used";
+}
+
 export function adaptListingStatus(value?: string): ListingStatus {
   const status = (value || "approved").toLowerCase();
   if (status === "active") return "approved";
@@ -169,6 +177,7 @@ export function adaptListing(raw: RawListing): Listing {
     category,
     categoryId: refId(raw.categoryId),
     condition: adaptCondition(raw.condition),
+    conditionRaw: adaptConditionRaw(raw.condition),
     location: raw.location || "Bangladesh",
     sellerName: refName(raw.sellerId, "Bechedaw Seller"),
     sellerRating: 0,
