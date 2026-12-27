@@ -135,20 +135,20 @@ export default function EditListingPage() {
       <form onSubmit={save} className="max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>
           <label className="mb-1.5 block text-sm font-medium text-slate-700">Title</label>
-          <input value={current.title} onChange={(e) => setField("title", e.target.value)} required minLength={3} maxLength={200} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+          <input id="field-title" name="title" aria-label="title" value={current.title} onChange={(e) => setField("title", e.target.value)} required minLength={3} maxLength={200} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-slate-700">Description</label>
-          <textarea rows={5} value={current.description} onChange={(e) => setField("description", e.target.value)} required minLength={10} maxLength={5000} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+          <textarea id="field-description" name="description" aria-label="description" rows={5} value={current.description} onChange={(e) => setField("description", e.target.value)} required minLength={10} maxLength={5000} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Price (BDT)</label>
-            <input type="number" min={1} step="1" value={current.price} onChange={(e) => setField("price", e.target.value)} required className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input id="field-price" name="price" aria-label="price" type="number" min={1} step="1" value={current.price} onChange={(e) => setField("price", e.target.value)} required className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Category</label>
-            <select value={current.categoryId} onChange={(e) => setField("categoryId", e.target.value)} required className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+            <select id="field-categoryid" name="categoryid" aria-label="categoryid" value={current.categoryId} onChange={(e) => setField("categoryId", e.target.value)} required className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
               <option value="">Select category</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -157,7 +157,7 @@ export default function EditListingPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Condition</label>
-            <select value={current.condition} onChange={(e) => setField("condition", e.target.value as FormState["condition"])} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+            <select id="field-condition" name="condition" aria-label="condition" value={current.condition} onChange={(e) => setField("condition", e.target.value as FormState["condition"])} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
               <option value="new">New</option>
               <option value="like-new">Like New</option>
               <option value="used">Used</option>
@@ -166,7 +166,7 @@ export default function EditListingPage() {
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Location</label>
-            <input value={current.location} onChange={(e) => setField("location", e.target.value)} required minLength={2} maxLength={150} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input id="field-location" name="location" aria-label="location" value={current.location} onChange={(e) => setField("location", e.target.value)} required minLength={2} maxLength={150} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           </div>
         </div>
 
@@ -178,7 +178,7 @@ export default function EditListingPage() {
           <div className="mt-2 space-y-2">
             {current.images.map((img, i) => (
               <div key={i} className="flex gap-2">
-                <input value={img} onChange={(e) => setImage(i, e.target.value)} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+                <input id="field-img" name="img" aria-label="img" value={img} onChange={(e) => setImage(i, e.target.value)} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
                 <button type="button" onClick={() => removeImage(i)} className="inline-flex items-center rounded-xl border border-slate-200 px-3 text-slate-500 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove image"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}

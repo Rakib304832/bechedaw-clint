@@ -179,7 +179,7 @@ export function BecomeSellerForm() {
               </div>
 
               <label className="flex items-start gap-2 text-sm text-slate-600">
-                <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-emerald-600" />
+                <input id="become-seller-form-field" name="field" aria-label="field" type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-emerald-600" />
                 <span>I confirm this information is accurate and I agree to the seller terms and community guidelines.</span>
               </label>
 

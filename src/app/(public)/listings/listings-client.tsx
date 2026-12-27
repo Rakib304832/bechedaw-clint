@@ -46,8 +46,8 @@ function Filters({
   return (
     <div className="space-y-6">
       <div>
-        <label className="text-sm font-semibold text-slate-900">Category</label>
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+        <label htmlFor="filter-category" className="text-sm font-semibold text-slate-900">Category</label>
+        <select id="filter-category" name="category" aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
           <option value="All">All categories</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
@@ -55,8 +55,8 @@ function Filters({
       <div>
         <p className="text-sm font-semibold text-slate-900">Price range (৳)</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <input value={minPrice} onChange={(e) => setMinPrice(e.target.value)} type="number" placeholder="Min" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-          <input value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} type="number" placeholder="Max" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+          <input name="minPrice" aria-label="Minimum price" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} type="number" placeholder="Min" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+          <input name="maxPrice" aria-label="Maximum price" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} type="number" placeholder="Max" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
         </div>
       </div>
       <div>
@@ -71,8 +71,8 @@ function Filters({
         </div>
       </div>
       <div>
-        <label className="text-sm font-semibold text-slate-900">Location</label>
-        <select value={location} onChange={(e) => setLocation(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+        <label htmlFor="filter-location" className="text-sm font-semibold text-slate-900">Location</label>
+        <select id="filter-location" name="location" aria-label="Location" value={location} onChange={(e) => setLocation(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
           <option value="All">All locations</option>
           {locations.map((l) => <option key={l} value={l}>{l}</option>)}
         </select>
@@ -172,13 +172,16 @@ export function ListingsClient() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
+            id="listings-search"
+            name="search"
+            aria-label="Search listings"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by title or description..."
             className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </div>
-        <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+        <select id="listings-sort" name="sort" aria-label="Sort listings" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
           {sortOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <button onClick={() => setMobileFilters(true)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 lg:hidden">

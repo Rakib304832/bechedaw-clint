@@ -76,25 +76,25 @@ export default function ProfilePage() {
         <form onSubmit={save} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Name</label>
-            <input value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input id="field-name" name="name" aria-label="name" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Phone</label>
-            <input value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input id="field-phone" name="phone" aria-label="phone" value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Shipping address</label>
-            <textarea rows={3} value={form.shippingAddress} onChange={(e) => setForm((s) => ({ ...s, shippingAddress: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <textarea id="field-shippingaddress" name="shippingaddress" aria-label="shippingaddress" rows={3} value={form.shippingAddress} onChange={(e) => setForm((s) => ({ ...s, shippingAddress: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Avatar URL (https)</label>
-            <input value={form.avatar} onChange={(e) => setForm((s) => ({ ...s, avatar: e.target.value }))} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input id="field-avatar" name="avatar" aria-label="avatar" value={form.avatar} onChange={(e) => setForm((s) => ({ ...s, avatar: e.target.value }))} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
             <p className="mt-1 text-xs text-slate-500">Leave empty to keep no avatar. Must be an https URL.</p>
           </div>
           {p?.role === "seller" && (
             <>
-              <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business name</label><input value={form.businessName} onChange={(e) => setForm((s) => ({ ...s, businessName: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
-              <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business description</label><textarea rows={4} value={form.businessDescription} onChange={(e) => setForm((s) => ({ ...s, businessDescription: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+              <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business name</label><input id="field-businessname" name="businessname" aria-label="businessname" value={form.businessName} onChange={(e) => setForm((s) => ({ ...s, businessName: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+              <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Business description</label><textarea id="field-businessdescription" name="businessdescription" aria-label="businessdescription" rows={4} value={form.businessDescription} onChange={(e) => setForm((s) => ({ ...s, businessDescription: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
             </>
           )}
           <button disabled={busy} type="submit" className="rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60">{busy ? "Saving..." : "Save changes"}</button>

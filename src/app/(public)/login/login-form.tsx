@@ -98,10 +98,11 @@ export function LoginForm() {
     <div>
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Email address</label>
+          <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-slate-700">Email address</label>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
+              id="login-email" name="email"
               type="email" required autoComplete="email" value={email}
               onChange={(e) => { setEmail(e.target.value); setError(""); }}
               placeholder="you@example.com"
@@ -112,12 +113,13 @@ export function LoginForm() {
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="block text-sm font-medium text-slate-700">Password</label>
+            <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">Password</label>
             <Link href="/forgot-password" className="text-xs font-medium text-emerald-700 hover:text-emerald-800">Forgot password?</Link>
           </div>
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
+              id="login-password" name="password"
               type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password}
               onChange={(e) => { setPassword(e.target.value); setError(""); }}
               placeholder="Enter your password"

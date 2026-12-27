@@ -229,10 +229,10 @@ export const loadSellerOverview = (signal?: AbortSignal) =>
 export const loadUserOverview = (signal?: AbortSignal) =>
   apiFetch<UserOverview>("/api/v1/analytics/user/overview", { signal });
 
-export async function askAi(question: string): Promise<string> {
+export async function askAi(question: string, listingId?: string): Promise<string> {
   const data = await apiFetch<{ answer: string }>("/api/v1/ai/ask", {
     method: "POST",
-    body: { question },
+    body: { question, ...(listingId ? { listingId } : {}) },
   });
   return data.answer;
 }

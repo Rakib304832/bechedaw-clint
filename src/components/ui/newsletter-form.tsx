@@ -28,7 +28,10 @@ export function NewsletterForm() {
       ) : (
         <form onSubmit={submit} className="mt-4 flex gap-2">
           <input
+            id="newsletter-email"
+            name="email"
             type="email"
+            autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}

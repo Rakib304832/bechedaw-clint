@@ -1,8 +1,8 @@
 ﻿"use client";
 
-import Image from "next/image";
 import { motion } from "framer-motion";
 import { ShieldCheck, Sparkles, BadgeCheck } from "lucide-react";
+import { openBechedawAssistant } from "@/components/ui/bechedaw-assistant";
 
 export function HeroMarketplace3D() {
   return (
@@ -60,14 +60,17 @@ export function HeroMarketplace3D() {
         Secure & Verified
       </motion.div>
 
-      <motion.div
+      <motion.button
+        type="button"
+        onClick={() => openBechedawAssistant()}
+        aria-label="Open Bechedaw Assistant"
         className="absolute bottom-[8%] left-[10%] inline-flex items-center gap-2 rounded-2xl border border-white/70 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
         animate={{ y: [0, 8, 0] }}
         transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
       >
         <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300"><Sparkles className="h-4 w-4" /></span>
         AI Shopping Assistant
-      </motion.div>
+      </motion.button>
 
       {/* orbit ring */}
       <div className="absolute inset-[10%] -z-10 rounded-full border border-dashed border-emerald-200/70" />

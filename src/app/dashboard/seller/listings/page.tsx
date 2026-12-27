@@ -85,7 +85,7 @@ export default function SellerListingsPage() {
         </div>
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
+          <input id="field-query" name="query" aria-label="query"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search your listings..."

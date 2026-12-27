@@ -71,18 +71,18 @@ export default function AdminCategoriesPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={save} className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <h2 className="font-semibold text-slate-900">{editing ? "Edit category" : "Create category"}</h2>
-          <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Name</label><input value={form.name} onChange={(e)=>setForm(s=>({...s,name:e.target.value}))} required className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
-          <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Description</label><textarea rows={3} value={form.description} onChange={(e)=>setForm(s=>({...s,description:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+          <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Name</label><input id="field-name" name="name" aria-label="name" value={form.name} onChange={(e)=>setForm(s=>({...s,name:e.target.value}))} required className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+          <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Description</label><textarea id="field-description" name="description" aria-label="description" rows={3} value={form.description} onChange={(e)=>setForm(s=>({...s,description:e.target.value}))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Image URL (optional)</label>
-            <input value={form.image} onChange={(e)=>setForm(s=>({...s,image:e.target.value}))} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input id="field-image" name="image" aria-label="image" value={form.image} onChange={(e)=>setForm(s=>({...s,image:e.target.value}))} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
             {form.image.trim() && (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img src={form.image.trim()} alt="Category preview" className="mt-2 h-16 w-24 rounded-lg object-cover" />
             )}
           </div>
           <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
-            <input type="checkbox" checked={form.isActive} onChange={(e)=>setForm(s=>({...s,isActive:e.target.checked}))} className="h-4 w-4 accent-emerald-600" />
+            <input id="field-field" name="field" aria-label="field" type="checkbox" checked={form.isActive} onChange={(e)=>setForm(s=>({...s,isActive:e.target.checked}))} className="h-4 w-4 accent-emerald-600" />
             Active (visible to buyers)
           </label>
           {actionError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{actionError}</p>}
@@ -94,7 +94,7 @@ export default function AdminCategoriesPage() {
         <div className="min-w-0 lg:col-span-2">
           <div className="relative mb-4">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search categories..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+            <input id="field-query" name="query" aria-label="query" value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search categories..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           </div>
           {resource.loading && <LoadingState label="Loading categories..." />}
           {resource.error && <ErrorState message={resource.error} onRetry={resource.reload} />}

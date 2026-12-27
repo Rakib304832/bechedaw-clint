@@ -234,7 +234,7 @@ export function CreateListingForm() {
                 {imageUrls.map((url, i) => (
                   <div key={i} className="relative">
                     <ImagePlus className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input
+                    <input id="create-listing-form-url" name="url" aria-label="url"
                       value={url}
                       onChange={(e) => setImageUrls((arr) => arr.map((v, idx) => (idx === i ? e.target.value : v)))}
                       placeholder="https://example.com/photo.jpg"

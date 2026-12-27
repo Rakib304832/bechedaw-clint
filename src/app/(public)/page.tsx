@@ -18,6 +18,7 @@ import { ListingCard } from "@/components/ui/listing-card";
 import { LoadingState } from "@/components/ui/api-state";
 import { loadCategories, loadListings } from "@/lib/api-loaders";
 import { useApiResource } from "@/lib/use-api-resource";
+import { openBechedawAssistant } from "@/components/ui/bechedaw-assistant";
 
 const steps = [
   { icon: BadgeCheck, title: "Create Account", desc: "Sign up in minutes and verify your profile to join a trusted community." },
@@ -87,7 +88,13 @@ export default function HomePage() {
             <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-slate-600">
               <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Verified sellers</div>
               <div className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-emerald-600" /> Secure payments</div>
-              <div className="flex items-center gap-2"><Bot className="h-4 w-4 text-emerald-600" /> AI assistant</div>
+              <button
+                type="button"
+                onClick={() => openBechedawAssistant()}
+                className="flex items-center gap-2 rounded-md text-left transition hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+              >
+                <Bot className="h-4 w-4 text-emerald-600" /> AI assistant
+              </button>
             </div>
           </div>
           <div className="relative">
@@ -200,15 +207,32 @@ export default function HomePage() {
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              {why.map((w) => (
-                <div key={w.title} className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur transition hover:bg-white/10">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-                    <w.icon className="h-5 w-5" />
-                  </span>
-                  <h3 className="mt-4 font-semibold text-white">{w.title}</h3>
-                  <p className="mt-1.5 text-sm leading-6 text-slate-400">{w.desc}</p>
-                </div>
-              ))}
+              {why.map((w) => {
+                const content = (
+                  <>
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                      <w.icon className="h-5 w-5" />
+                    </span>
+                    <h3 className="mt-4 font-semibold text-white">{w.title}</h3>
+                    <p className="mt-1.5 text-sm leading-6 text-slate-400">{w.desc}</p>
+                  </>
+                );
+                const className = "rounded-2xl border border-white/10 bg-white/5 p-5 text-left backdrop-blur transition hover:bg-white/10";
+                return w.title === "AI Shopping Assistant" ? (
+                  <button
+                    key={w.title}
+                    type="button"
+                    onClick={() => openBechedawAssistant()}
+                    className={`${className} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400`}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div key={w.title} className={className}>
+                    {content}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

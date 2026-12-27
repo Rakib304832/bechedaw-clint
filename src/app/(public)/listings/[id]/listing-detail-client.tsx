@@ -5,101 +5,17 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { useState } from "react";
 import {
-  MapPin, Eye, BadgeCheck, Heart, Share2, ShieldCheck, Truck, MessageCircle,
-  Send, Bot, X, Star, Flag, Sparkles, Loader2,
+  MapPin, Eye, BadgeCheck, Heart, Share2, ShieldCheck, Truck, MessageCircle, Bot,
+  X, Star, Flag,
 } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/ui/api-state";
 import { ListingCard } from "@/components/ui/listing-card";
-import { askAi, loadListing, loadListings } from "@/lib/api-loaders";
+import { loadListing, loadListings } from "@/lib/api-loaders";
 import { apiFetch } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { formatBDT, formatDate } from "@/lib/format";
 import { useApiResource } from "@/lib/use-api-resource";
-
-type ChatMessage = { role: "user" | "assistant"; text: string };
-
-function AiAssistant({ listingTitle, price }: { listingTitle: string; price: string }) {
-  const [open, setOpen] = useState(false);
-  const [input, setInput] = useState("");
-  const [pending, setPending] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      text: `Hi! I'm the Bechedaw AI Shopping Assistant. Ask me about "${listingTitle}" (${price}) or the marketplace, and I'll check live Bechedaw data to help.`,
-    },
-  ]);
-
-  const suggestions = ["Is this a good price?", "What should I check before buying?", "Show similar alternatives"];
-
-  const send = async (text: string) => {
-    const q = text.trim();
-    if (!q || pending) return;
-    setMessages((m) => [...m, { role: "user", text: q }]);
-    setInput("");
-    setPending(true);
-    try {
-      const answer = await askAi(q);
-      setMessages((m) => [...m, { role: "assistant", text: answer }]);
-    } catch (err) {
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          text: err instanceof Error ? err.message : "The AI assistant is unavailable right now.",
-        },
-      ]);
-    } finally {
-      setPending(false);
-    }
-  };
-
-  return (
-    <>
-      <button onClick={() => setOpen(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100">
-        <Sparkles className="h-4 w-4" /> Ask AI Shopping Assistant
-      </button>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">
-          <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-950 px-5 py-4 text-white">
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300"><Bot className="h-5 w-5" /></span>
-                <div>
-                  <p className="font-semibold">AI Shopping Assistant</p>
-                  <p className="text-xs text-slate-400">Gemini via Bechedaw API</p>
-                </div>
-              </div>
-              <button onClick={() => setOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button>
-            </div>
-            <div className="max-h-[50vh] space-y-4 overflow-y-auto px-5 py-5">
-              {messages.map((m, i) => (
-                <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[85%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-6 ${m.role === "user" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}>{m.text}</div>
-                </div>
-              ))}
-              {pending && (
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking...
-                </div>
-              )}
-            </div>
-            <div className="border-t border-slate-200 px-5 py-3">
-              <div className="mb-3 flex flex-wrap gap-2">
-                {suggestions.map((s) => (
-                  <button key={s} disabled={pending} onClick={() => void send(s)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-emerald-300 hover:text-emerald-700 disabled:opacity-50">{s}</button>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void send(input)} placeholder="Ask about this product..." className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-                <button disabled={pending} onClick={() => void send(input)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"><Send className="h-4 w-4" /></button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
+import { openBechedawAssistant } from "@/components/ui/bechedaw-assistant";
 
 export function ListingDetailClient({ id }: { id: string }) {
   const router = useRouter();
@@ -320,7 +236,13 @@ export function ListingDetailClient({ id }: { id: string }) {
               <button onClick={() => void startConversation()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><MessageCircle className="h-4 w-4" /> Chat with Seller</button>
               <button onClick={() => void saveWishlist()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Heart className="h-4 w-4" /> Save</button>
             </div>
-            <AiAssistant listingTitle={listing.title} price={formatBDT(listing.price)} />
+            <button
+              type="button"
+              onClick={() => openBechedawAssistant(listing.id)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              <Bot className="h-4 w-4" /> Ask AI Shopping Assistant
+            </button>
           </div>
 
           <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-5">
@@ -378,7 +300,7 @@ export function ListingDetailClient({ id }: { id: string }) {
             ] as const).map(({ field, label, minLength, maxLength, required }) => (
               <div key={field}>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{label}</label>
-                <input
+                <input id="listing-detail-client-shipping" name="shipping" aria-label="shipping"
                   required={required}
                   minLength={minLength}
                   maxLength={maxLength}

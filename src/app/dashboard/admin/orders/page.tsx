@@ -96,7 +96,7 @@ export default function AdminOrdersPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">{statuses.map((s)=>(<button key={s} onClick={()=>setStatus(s)} className={`rounded-full px-4 py-2 text-sm font-semibold capitalize ${status===s?"bg-slate-900 text-white":"border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{s}</button>))}</div>
         <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
-          <select aria-label="Filter by payment status" value={paymentStatus} onChange={(e)=>setPaymentStatus(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-emerald-500">
+          <select id="field-filter-by-payment-status" name="filter-by-payment-status" aria-label="Filter by payment status" value={paymentStatus} onChange={(e)=>setPaymentStatus(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-emerald-500">
             <option value="">All payment states</option>
             <option value="unpaid">Unpaid</option>
             <option value="paid">Paid</option>
@@ -104,10 +104,10 @@ export default function AdminOrdersPage() {
             <option value="refunded">Refunded</option>
           </select>
           <div className="flex gap-2">
-            <input aria-label="From date" type="date" value={dateFrom} onChange={(e)=>setDateFrom(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500" />
-            <input aria-label="To date" type="date" value={dateTo} onChange={(e)=>setDateTo(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500" />
+            <input id="field-from-date" name="from-date" aria-label="From date" type="date" value={dateFrom} onChange={(e)=>setDateFrom(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500" />
+            <input id="field-to-date" name="to-date" aria-label="To date" type="date" value={dateTo} onChange={(e)=>setDateTo(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500" />
           </div>
-          <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e)=>setQ(e.target.value)} placeholder="Search orders..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
+          <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="field-q" name="q" aria-label="q" value={q} onChange={(e)=>setQ(e.target.value)} placeholder="Search orders..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></div>
         </div>
       </div>
       {resource.loading && <div className="mt-6"><LoadingState label="Loading orders..." /></div>}

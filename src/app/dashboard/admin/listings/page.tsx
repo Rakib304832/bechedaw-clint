@@ -110,7 +110,7 @@ export default function AdminListingsPage() {
           ))}
         </div>
         <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
-          <select
+          <select id="field-sort-listings" name="sort-listings"
             aria-label="Sort listings"
             value={sort}
             onChange={(e) => setSort(e.target.value)}
@@ -124,7 +124,7 @@ export default function AdminListingsPage() {
           </select>
           <div className="relative w-full lg:w-72">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
+            <input id="field-query" name="query" aria-label="query"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search listings..."
