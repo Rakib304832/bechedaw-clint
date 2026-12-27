@@ -1,140 +1,226 @@
-# Bechedaw.com — Community Buy & Sell Marketplace (Client)
+<div align="center">
 
-**Project name:** Bechedaw.com — Community Buy & Sell Marketplace for Pre-Owned Goods
+# Bechedaw
 
-**Purpose:** A full-stack, role-based community marketplace for buying and selling pre-owned goods in Bangladesh. It replaces fragmented, unverified social-media buy-and-sell groups with a centralised, searchable marketplace featuring verified sellers, moderated listings, secure online payments, buyer reviews, admin analytics, and a Gemini-powered AI shopping assistant.
+### A community marketplace for pre-owned goods in Bangladesh
 
-**Live URL:** http://localhost:3000 (local production/dev) · *Deployment URL: set this to the deployed frontend origin after publishing (for example `https://bechedaw-client.vercel.app`).*
+Browse local listings, shop from reviewed sellers, or start selling through a role-based marketplace.
 
-**Backend API:** `NEXT_PUBLIC_API_URL` (default `http://localhost:5000`), serving all `/api/v1/*` endpoints from the companion `bechedaw-server` repository.
+[![Next.js](https://img.shields.io/badge/Next.js-16.5.3-000000?logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.3.1-149ECA?logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)](https://www.typescriptlang.org/)
+[![Better Auth](https://img.shields.io/badge/Auth-Better_Auth-111827)](https://www.better-auth.com/)
 
----
+[Features](#what-you-can-do) · [Get started](#get-started) · [Google sign-in](#google-sign-in) · [Routes](#route-guide) · [Configuration](#configuration)
 
-## Key features
-
-- **Public marketplace:** home page with hero, live featured listings, popular categories, how-it-works, testimonials, CTA, and Framer Motion animations; browse listings with backend-driven search, filters (category, price, condition, location, featured), sorting, and pagination; listing details with seller info and image gallery.
-- **Authentication & RBAC:** real JWT login/registration against the backend; password rules (min 6 chars, upper + lower), Buy/Sell registration intent, persistent sessions across reloads, server-verified `/auth/me` role refresh, and guarded buyer/seller/admin dashboards.
-- **Buyer dashboard:** overview metrics, order history & details, "Mark as Delivered" after shipping, reviews for delivered orders, wishlist, notifications, profile settings, Become a Seller application, payment history, and SSLCommerz/Stripe checkout.
-- **Seller dashboard:** approved-seller-only access, listing CRUD, sales & purchases, shipping actions, business profile, earnings charts, and payment history.
-- **Admin dashboard:** MongoDB-aggregation analytics with monthly listing/order trends, user details + promote-to-seller + ban/unban, seller application review + suspend + listings/sales drill-down, listing approve/reject/feature/remove/sort, category CRUD with image & isActive and attached-listing delete guard, order filters + refund handling, transaction ledger with buyer/seller, review moderation, and payment history.
-- **Payments:** SSLCommerz hosted checkout with server-side IPN/`val_id` verification, plus Stripe.js card confirmation when a publishable key is configured. Every transaction is stored on the backend with unique transaction ID and verified status; duplicate/paid orders are blocked.
-- **AI shopping assistant (mandatory):** Bechedaw Assistant on listing details, powered by Google Gemini through `POST /api/v1/ai/ask`. Answers are grounded in real backend catalog context; errors display gracefully.
-- **UX:** responsive navbar (mobile hamburger), footer with X logo and UI-only newsletter, skeleton loaders, empty states, toast notifications, confirmation dialogs, custom 404 and unauthorized pages.
+</div>
 
 ---
 
-## Test credentials (demo accounts)
+Bechedaw is the **frontend client** for a full-stack buy-and-sell marketplace. This repository contains the Next.js application; marketplace data, account verification, and protected operations are served by the companion Express API.
 
-Seeded by the backend (`npm run seed:demo` in `bechedaw-server`). All three demo passwords use `DEMO_ADMIN_PASSWORD` (default `Demo123` in local demo setup).
+<details>
+<summary><strong>Contents</strong></summary>
 
-| Role | Email | Password | Access |
+- [What you can do](#what-you-can-do)
+- [How the app fits together](#how-the-app-fits-together)
+- [Get started](#get-started)
+- [Google sign-in](#google-sign-in)
+- [Demo accounts](#demo-accounts)
+- [Route guide](#route-guide)
+- [Configuration](#configuration)
+- [Checks and troubleshooting](#checks-and-troubleshooting)
+- [Deployment](#deployment)
+
+</details>
+
+## What you can do
+
+| Marketplace | Buyer account | Seller account | Admin workspace |
 | --- | --- | --- | --- |
-| Admin | `admin@bechedaw.demo` | `Demo123` | `/dashboard/admin` — full moderation & analytics |
-| User (Buyer) | `buyer@bechedaw.demo` | `Demo123` | `/dashboard/user` — browse, buy, review |
-| Seller (Approved) | `seller@bechedaw.demo` | `Demo123` | `/dashboard/seller` — listings & sales |
+| Search, filter, sort, and paginate listings | Manage orders, reviews, wishlist, and profile | Create and manage listings, sales, and profile | Review users, sellers, listings, orders, categories, and reviews |
+| View listing details and seller information | Track order and payment status | Manage shipping and sales | Moderate marketplace activity and view analytics |
+| Ask the listing-page AI assistant | Apply to become a seller | Seller access depends on admin approval | Review protected actions through the backend API |
 
-Demo sign-in buttons on `/login` are **server-brokered** through `/api/demo`: the Next.js route calls the backend login with server-side environment variables (`DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD = Demo123`) and never ships admin credentials in the browser bundle. Buttons appear only when the configured password matches the backend seed. You can also register a new Buyer or Seller account at `/register`; seller accounts start as `sellerStatus: "pending"` until an admin approves them. Admin self-registration is disabled by the API.
+Other client features include email/password authentication, Google sign-in, responsive navigation, loading and error states, and payment return pages.
 
----
+## How the app fits together
 
-## npm packages used
+```mermaid
+flowchart LR
+  Visitor[Buyer, seller, or admin] --> Web[Next.js client]
+  Web -->|REST requests under /api/v1| API[Bechedaw Express API]
+  API --> Data[(Marketplace data)]
+  Web -->|Google OAuth through Better Auth| Auth[Backend auth service]
+  Auth --> Google[Google]
+  Auth -->|callback and session token| Web
+```
 
-| Package | Version | Purpose |
-| --- | --- | --- |
-| `next` | `16.5.3` | App Router framework |
-| `react` / `react-dom` | `19.3.1` | UI runtime |
-| `typescript` | `^5` | Type safety |
-| `tailwindcss` / `@tailwindcss/turbopack` | `4.3.3` | Styling |
-| `framer-motion` | `^15.0.3` | Animations |
-| `lucide-react` | `^1.94.0` | Icon set |
-| `@stripe/stripe-js` | `^8.x` | Stripe.js card confirmation (optional gateway) |
-| `eslint` / `eslint-config-next` | `^10` / `16.5.3` | Linting |
-| `babel-plugin-react-compiler` | `1.0.0` | React compiler |
-| `@types/node`, `@types/react`, `@types/react-dom` | dev types | TypeScript definitions |
+The client uses a bearer token for authenticated API requests and checks the user role with the backend. Client-side route guards improve navigation UX; **the backend remains responsible for authorization**.
 
-See `package.json` / `package-lock.json` for exact resolved versions.
+## Get started
 
----
+### Requirements
 
-## Getting started
+- Node.js **20.9 or newer**
+- npm
+- The companion Bechedaw API running locally, with its required services configured
 
-1. Start the backend API (`bechedaw-server`, `npm run dev` on port `5000`) with MongoDB running. Health check: `http://localhost:5000/health`; OpenAPI docs: `http://localhost:5000/api/v1/docs`.
-2. Create `.env.local` in this repo (gitignored):
+### 1. Configure the API origin
+
+Create `.env.local` in the project root:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5000
-# Server-only demo handoff (must match backend DEMO_ADMIN_EMAIL / DEMO_ADMIN_PASSWORD)
-DEMO_ADMIN_EMAIL=admin@bechedaw.demo
-DEMO_ADMIN_PASSWORD=Demo123
 ```
 
-A safe template is committed as `.env.example`. **Never commit `.env.local` or any secrets.**
+The same variable is used by the browser and server-side API calls. Do not put backend secrets in `NEXT_PUBLIC_*` variables.
 
-3. Install and run:
+### 2. Install and run
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open [http://localhost:3000](http://localhost:3000). Start the companion API separately; its health endpoint is typically `http://localhost:5000/health`.
 
-### Scripts
+### Available scripts
 
-- `npm run dev` — development server
-- `npm run build` — production build (works without the backend running)
-- `npm run start` — production server
-- `npm run lint` — ESLint
-
----
-
-## Environment variables
-
-| Variable | Scope | Description |
-| --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Client (public) | Base origin of the Express API, no trailing slash |
-| `DEMO_ADMIN_EMAIL` | Server route only | Demo admin email used by `/api/demo` |
-| `DEMO_ADMIN_PASSWORD` | Server route only | Must match backend `DEMO_ADMIN_PASSWORD`; enables demo buttons only on exact match |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Client (public, optional) | Enables the Stripe card form; SSLCommerz works without it |
-
-Payment secrets (`SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASS`, `SSLCOMMERZ_MODE`, `STRIPE_SECRET_KEY`) and `GEMINI_API_KEY` live **only** in the backend environment.
-
-### SSLCommerz setup
-
-In `bechedaw-server/.env`, set `SSLCOMMERZ_MODE=sandbox` (or `live`) to match where the Store ID/Password were issued, then set `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASS` from the same merchant panel. Set `BETTER_AUTH_URL` to the public HTTPS origin of the backend so IPN callbacks can reach it. "Store Password credential mismatch" means the credentials do not match the selected gateway host, are inactive, or contain stray whitespace/quotes.
-
----
-
-## Route map
-
-### Public
-| Route | Description |
+| Command | Purpose |
 | --- | --- |
-| `/` | Home / hero, live categories and featured listings |
-| `/categories` | Categories explorer with live listing counts |
-| `/listings` | Browse, search, filter, sort, paginate |
-| `/listings/[id]` | Listing details, wishlist, Buy Now checkout, chat, AI assistant |
-| `/about`, `/contact`, `/terms`, `/privacy` | Informational pages |
-| `/login`, `/register` | Sign-in (3 demo buttons) and Buy/Sell registration |
-| `/become-seller` | Seller application with live status |
-| `/payment/success`, `/payment/fail`, `/payment/cancel` | Gateway return pages with server-verified status |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Create and type-check the production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | Run ESLint |
 
-### Buyer dashboard (`/dashboard/user`)
-Overview, orders & order details (`/orders/[id]`), reviews, wishlist, notifications, profile, become-seller, payment history.
+## Google sign-in
 
-### Seller dashboard (`/dashboard/seller`)
-Overview, listings & create/edit, sales, purchases, profile, payment history.
+The login and registration pages use Better Auth's client SDK. The API origin, OAuth credentials, and trusted origins must be configured on the backend.
 
-### Admin dashboard (`/dashboard/admin`)
-Overview, users, sellers, listings, categories, orders, transactions, reviews.
+```mermaid
+sequenceDiagram
+  participant Page as Login or register
+  participant API as Better Auth API
+  participant Google
+  participant Callback as Client callback
 
-Dashboard role guards (`src/components/dashboard/role-gate.tsx`) provide client-side UX checks backed by the server-verified `/auth/me` role; real authorization is enforced on every protected backend API route.
+  Page->>API: POST /api/v1/auth/sign-in/social
+  API-->>Page: Google authorization URL
+  Page->>Google: Redirect to consent
+  Google->>Callback: Return to /auth/google/callback
+  Callback->>API: GET /api/v1/auth/token
+  API-->>Callback: App JWT
+  Callback->>API: Verify identity at /api/v1/auth/me
+  Callback-->>Page: Open dashboard for verified role
+```
 
----
+> **Endpoint note:** `signIn.social({ provider: "google" })` initiates sign-in with **POST** `/api/v1/auth/sign-in/social`. **GET** `/api/v1/auth/token` is a separate endpoint used after the callback to exchange the Better Auth session for the app's JWT.
 
-## Deployment notes
+Role destinations are `/dashboard/admin` for admins, `/dashboard/seller` for approved sellers, and `/dashboard/user` for buyers and sellers awaiting approval.
 
-- Set `NEXT_PUBLIC_API_URL` to the public HTTPS origin of the deployed backend (no trailing slash).
-- On the backend, set `CLIENT_URL` to the deployed frontend origin (CORS + trusted origin), `BETTER_AUTH_URL` to the public backend origin (SSLCommerz IPN), and `SSLCOMMERZ_MODE` to match the merchant credentials.
-- Keep all secret keys in backend environment variables; only `NEXT_PUBLIC_*` values belong in the client build.
-- Refreshing any private route preserves the session because the token is read from browser storage and the role is re-verified against `/auth/me`.
+## Demo accounts
+
+Demo sign-in is optional and appears only when the backend seed uses the expected demo password. The Next.js `/api/demo` route brokers the request server-side so the demo password is not sent in the browser bundle.
+
+<details>
+<summary><strong>Show local demo account details</strong></summary>
+
+These are local seed accounts, not production credentials. They work only when the companion API has the matching demo seed enabled.
+
+| Role | Email | Dashboard |
+| --- | --- | --- |
+| Admin | `admin@bechedaw.demo` | `/dashboard/admin` |
+| Buyer | `buyer@bechedaw.demo` | `/dashboard/user` |
+| Approved seller | `seller@bechedaw.demo` | `/dashboard/seller` |
+
+The local demo seed uses `Demo123`. Do not reuse demo credentials in production.
+
+</details>
+
+## Route guide
+
+<details>
+<summary><strong>Public marketplace</strong></summary>
+
+| Route | What it contains |
+| --- | --- |
+| `/` | Marketplace home, categories, and featured listings |
+| `/categories` | Category explorer |
+| `/listings` | Listing search, filters, sorting, and pagination |
+| `/listings/[id]` | Listing details, seller information, and AI assistant |
+| `/login` | Sign in, including Google and optional demo accounts |
+| `/register` | Create a buyer or seller account |
+| `/become-seller` | Seller application |
+| `/about`, `/contact`, `/terms`, `/privacy` | Information and policy pages |
+
+</details>
+
+<details>
+<summary><strong>Buyer dashboard · <code>/dashboard/user</code></strong></summary>
+
+Overview, orders and order details, reviews, wishlist, notifications, profile, seller application, and payment history.
+
+</details>
+
+<details>
+<summary><strong>Seller dashboard · <code>/dashboard/seller</code></strong></summary>
+
+Overview, listings and listing editor, sales, purchases, profile, and payment history. Seller permissions depend on the account's approval status.
+
+</details>
+
+<details>
+<summary><strong>Admin dashboard · <code>/dashboard/admin</code></strong></summary>
+
+Overview, users, sellers, listings, categories, orders, transactions, and reviews.
+
+</details>
+
+## Configuration
+
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | Client and server | Base URL of the Express API; defaults to `http://localhost:5000` |
+| `DEMO_ADMIN_EMAIL` | Server only | Admin email used by the optional `/api/demo` flow |
+| `DEMO_ADMIN_PASSWORD` | Server only | Enables demo buttons when it matches the local demo seed password |
+
+The repository includes `.env.example` as a starting point. Copy only the variables needed for your environment into `.env.local`; never commit `.env.local`.
+
+<details>
+<summary><strong>Backend-only setup notes</strong></summary>
+
+- Configure Google OAuth credentials and the frontend callback/trusted origin in the backend.
+- Configure payment provider secrets and Gemini credentials in the backend environment, never in the frontend.
+- For deployment, set the backend's client-origin/CORS configuration to the deployed frontend origin.
+- Set the backend's public auth URL and payment-provider callback settings to match its deployed HTTPS origin.
+
+</details>
+
+## Checks and troubleshooting
+
+### Before opening a pull request
+
+```bash
+npm run lint
+npm run build
+```
+
+### Common local issues
+
+| Symptom | Check |
+| --- | --- |
+| Marketplace data does not load | Confirm the API is running and `NEXT_PUBLIC_API_URL` points to it |
+| Google sign-in fails after consent | Check backend OAuth credentials, callback URL, trusted origins, and API cookie settings |
+| Demo buttons are missing | Confirm the backend seed and server-side demo environment are configured for local use |
+| Port 3000 is already in use | Stop your other local dev server or use the alternate port printed by Next.js |
+
+## Deployment
+
+1. Deploy the companion API and configure its production database, auth providers, and integrations.
+2. Set `NEXT_PUBLIC_API_URL` to the public HTTPS API origin when building the frontend.
+3. Configure the backend to trust the deployed frontend origin and register the Google OAuth callback URL.
+4. Deploy this app with `npm run build` and `npm run start`, or use your hosting provider's Next.js integration.
+5. Keep all backend secrets in the backend environment; expose only values explicitly intended for the browser.
+
+Protected API operations must still be authorized by the backend. A hidden dashboard link or client-side role check is not a security boundary.
