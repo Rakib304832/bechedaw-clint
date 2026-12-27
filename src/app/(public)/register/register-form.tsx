@@ -7,6 +7,7 @@ import { User, Mail, Lock, Eye, EyeOff, Store, ShoppingBag, ArrowRight, ShieldCh
 import { dashboardHrefForRole, getSession, register } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+import { GoogleSignInButton } from "@/components/ui/google-sign-in-button";
 
 type Intent = "buy" | "sell";
 
@@ -188,12 +189,19 @@ export function RegisterForm() {
           </span>
         </label>
 
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700" role="alert">{error}</p>}
-
         <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60">
           <ShieldCheck className="h-4 w-4" /> {busy ? "Creating account..." : "Create account"}
         </button>
       </form>
+
+      <div className="my-6 flex items-center gap-3">
+        <span className="h-px flex-1 bg-slate-200" />
+        <span className="text-xs font-medium uppercase tracking-wide text-slate-400">or</span>
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
+
+      <GoogleSignInButton disabled={busy} onError={setError} />
+      {error && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700" role="alert">{error}</p>}
 
       <p className="mt-8 text-center text-sm text-slate-600">
         Already have an account? <Link href="/login" className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800">Sign in <ArrowRight className="h-3.5 w-3.5" /></Link>

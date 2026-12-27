@@ -7,6 +7,7 @@ import { Mail, Lock, Eye, EyeOff, LogIn, Store, User, Shield, ArrowRight } from 
 import { dashboardHrefForRole, getSession, login, saveSession, sessionFromUser, type AppRole, type AuthUser } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+import { GoogleSignInButton } from "@/components/ui/google-sign-in-button";
 
 const demoStyles: Record<AppRole, { icon: typeof Mail; cls: string; label: string; hint: string }> = {
   buyer: { icon: User, label: "Buyer", hint: "Browse & order", cls: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100" },
@@ -128,12 +129,19 @@ export function LoginForm() {
           </div>
         </div>
 
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700" role="alert">{error}</p>}
-
         <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60">
           <LogIn className="h-4 w-4" /> {busy ? "Signing in..." : "Sign in"}
         </button>
       </form>
+
+      <div className="my-6 flex items-center gap-3">
+        <span className="h-px flex-1 bg-slate-200" />
+        <span className="text-xs font-medium uppercase tracking-wide text-slate-400">or</span>
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
+
+      <GoogleSignInButton disabled={busy} onError={setError} />
+      {error && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700" role="alert">{error}</p>}
 
       {demoRoles.length > 0 && (
         <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
