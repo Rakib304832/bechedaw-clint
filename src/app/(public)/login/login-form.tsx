@@ -145,33 +145,7 @@ export function LoginForm() {
       <GoogleSignInButton disabled={busy} onError={setError} />
       {error && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700" role="alert">{error}</p>}
 
-      {demoRoles.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts</p>
-          <p className="mt-1 text-xs text-slate-500">Click a role to sign in with the seeded demo account (Demo123).</p>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {demoRoles.map((role) => {
-              const style = demoStyles[role];
-              const Icon = style.icon;
-              return (
-                <button
-                  key={role}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void signInDemo(role)}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition disabled:opacity-50 ${style.cls}`}
-                >
-                  <Icon className="h-4 w-4 flex-none" />
-                  <span className="min-w-0">
-                    <span className="block leading-tight">{style.label}</span>
-                    <span className="block text-[11px] font-medium opacity-80">{style.hint}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+     
 
       <p className="mt-8 text-center text-sm text-slate-600">
         New to Bechedaw? <Link href="/register" className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800">Create an account <ArrowRight className="h-3.5 w-3.5" /></Link>
