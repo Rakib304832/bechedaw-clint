@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { Send } from "lucide-react";
@@ -23,7 +23,7 @@ export function NewsletterForm() {
       </p>
       {state === "done" ? (
         <p className="mt-4 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
-          Thanks for subscribing! (Demo preview — no email was sent.)
+          Thanks for subscribing! (Demo preview - no email was sent.)
         </p>
       ) : (
         <form onSubmit={submit} className="mt-4 flex gap-2">

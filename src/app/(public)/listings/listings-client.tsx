@@ -53,7 +53,7 @@ function Filters({
         </select>
       </div>
       <div>
-        <p className="text-sm font-semibold text-slate-900">Price range (৳)</p>
+        <p className="text-sm font-semibold text-slate-900">Price range (BDT)</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <input name="minPrice" aria-label="Minimum price" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} type="number" placeholder="Min" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
           <input name="maxPrice" aria-label="Maximum price" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} type="number" placeholder="Max" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
@@ -199,7 +199,7 @@ export function ListingsClient() {
         </aside>
 
         <div>
-          {listingsResource.loading && <LoadingState label="Loading listings…" />}
+          {listingsResource.loading && <LoadingState label="Loading listingsâ€¦" />}
           {listingsResource.error && (
             <ErrorState message={listingsResource.error} onRetry={listingsResource.reload} />
           )}
